@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+  <!--
+    Trofeo mensual (plan §6.6): Taza de té (noviembre). Un diseño por mes teñido de bronce, plata u oro: el oro
+    va en los atributos y la interfaz cambia el metal con CSS sobre las clases metal, metal-line,
+    metal-light y metal-light-line (ui.css, .trophy-art). Luz desde arriba a la izquierda (guía de estilo §4).
+  -->
+  <path class="metal-light-line" d="M19 4.5c-1.5 1.75 1.5 2.75 0 4.75M24.5 3.5c-1.5 1.75 1.5 2.75 0 4.75M30 4.5c-1.5 1.75 1.5 2.75 0 4.75" fill="none" stroke="#F3D58E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="metal metal-line" d="M34 17.5c3.5-.5 6 1.25 6 4s-2.5 4.75-6.5 4.75" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="metal metal-line" d="M10.5 14.5h25v6c0 7-5.5 11.5-12.5 11.5s-12.5-4.5-12.5-11.5z" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="metal-light-line" d="M14 18v2.5c0 2.5 1 4.5 2.5 6" fill="none" stroke="#F3D58E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="metal metal-line" d="M8 33h32c0 2-4 4-16 4S8 35 8 33z" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="metal metal-line" d="M14 38.5h20l2.5 6h-25z" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path class="metal-light-line" d="M16.5 41h7" fill="none" stroke="#F3D58E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

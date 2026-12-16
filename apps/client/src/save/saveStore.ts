@@ -1,6 +1,6 @@
 import { GAME_MODES, type GameMode } from '@mahjong/core';
 import type { StorageService } from '@mahjong/platform';
-import type { SavedGame } from '../game/session';
+import type { GameSlot, SavedGame } from '../game/session';
 import {
   createSaveData,
   type LegacyPrototypeProgress,
@@ -19,6 +19,7 @@ import {
  *   recupera de aquí.
  * - `game.<modo>`: la partida en curso de cada modo. Se escribe en cada par, ayuda, pausa y al ir
  *   a segundo plano; pesa poco (acciones de 5 caracteres + tiempos).
+ * - `game.daily`: la partida en curso del reto diario (una sola, de cualquier fecha).
  * - `prototype.v1`: progreso de las fases 3 y 4. Se migra una vez y se borra.
  *
  * Las escrituras van en cola, en orden; un fallo se avisa por consola y no rompe el juego.
@@ -29,8 +30,15 @@ export const BACKUP_KEY = 'save.prev';
 export const LEGACY_KEY = 'prototype.v1';
 export const GAME_FORMAT_VERSION = 1;
 
-export function gameKey(mode: GameMode): string {
-  return `game.${mode}`;
+/** Huecos de partida a medias: uno por modo y otro para el reto diario. */
+export const GAME_SLOTS: readonly GameSlot[] = [...GAME_MODES, 'daily'];
+
+export function gameKey(slot: GameSlot): string {
+  return `game.${slot}`;
+}
+
+export function slotOf(game: Pick<SavedGame, 'mode' | 'daily'>): GameSlot {
+  return game.daily === undefined ? game.mode : 'daily';
 }
 
 export interface SaveStore {
@@ -40,11 +48,13 @@ export interface SaveStore {
   readonly firstRun: boolean;
   /** Aplica un cambio y lo guarda. */
   update(change: (data: SaveData) => SaveData): Promise<void>;
-  loadGame(mode: GameMode): Promise<SavedGame | null>;
+  loadGame(slot: GameSlot): Promise<SavedGame | null>;
   saveGame(game: SavedGame): Promise<void>;
-  clearGame(mode: GameMode): Promise<void>;
+  clearGame(slot: GameSlot): Promise<void>;
   /** Partidas en curso guardadas por modo (nivel), para el menú. */
   savedLevels(): Readonly<Partial<Record<GameMode, number>>>;
+  /** Fecha del reto diario a medias guardado, o `null`. */
+  savedDaily(): string | null;
   /** Espera a que terminen las escrituras pendientes. */
   flush(): Promise<void>;
 }
@@ -82,12 +92,12 @@ export async function openSaveStore(
     }
   }
 
-  const games: Partial<Record<GameMode, SavedGame>> = {};
-  for (const mode of GAME_MODES) {
-    const stored = await readJson(storage, gameKey(mode));
+  const games: Partial<Record<GameSlot, SavedGame>> = {};
+  for (const slot of GAME_SLOTS) {
+    const stored = await readJson(storage, gameKey(slot));
     const payload = isObject(stored.value) ? (stored.value as { game?: unknown }) : null;
-    const game = payload ? parseSavedGame(payload.game, mode) : null;
-    if (game) games[mode] = game;
+    const game = payload ? parseSavedGame(payload.game, slot) : null;
+    if (game) games[slot] = game;
   }
 
   let queue: Promise<void> = Promise.resolve();
@@ -123,18 +133,19 @@ export async function openSaveStore(
       data = { ...next, updatedAt: nowIso() };
       return writeSave();
     },
-    loadGame(mode) {
-      return Promise.resolve(games[mode] ?? null);
+    loadGame(slot) {
+      return Promise.resolve(games[slot] ?? null);
     },
     saveGame(game) {
-      games[game.mode] = game;
+      const slot = slotOf(game);
+      games[slot] = game;
       const raw = JSON.stringify({ version: GAME_FORMAT_VERSION, savedAt: nowIso(), game });
-      return enqueue(() => storage.set(gameKey(game.mode), raw));
+      return enqueue(() => storage.set(gameKey(slot), raw));
     },
-    clearGame(mode) {
-      if (!games[mode]) return queue;
-      delete games[mode];
-      return enqueue(() => storage.remove(gameKey(mode)));
+    clearGame(slot) {
+      if (!games[slot]) return queue;
+      delete games[slot];
+      return enqueue(() => storage.remove(gameKey(slot)));
     },
     savedLevels() {
       const levels: Partial<Record<GameMode, number>> = {};
@@ -143,6 +154,9 @@ export async function openSaveStore(
         if (game) levels[mode] = game.level;
       }
       return levels;
+    },
+    savedDaily() {
+      return games.daily?.daily ?? null;
     },
     flush() {
       return queue;

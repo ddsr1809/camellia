@@ -22,7 +22,17 @@
     "nightPanel": "#22303A",
     "nightText": "#F3EDE2",
     "nightTable": "#16222B",
-    "nightTileFace": "#EDE6D6"
+    "nightTileFace": "#EDE6D6",
+    "goldDark": "#8A6418",
+    "goldLight": "#F3D58E",
+    "silver": "#B9C0C8",
+    "silverDark": "#5F6B76",
+    "silverLight": "#EEF1F4",
+    "bronze": "#C07A45",
+    "bronzeDark": "#6E3F1E",
+    "bronzeLight": "#E9B48A",
+    "locked": "#D8CFBD",
+    "lockedDark": "#A39884"
   },
   "checks": [
     { "fg": "ink", "bg": "paper", "min": 4.5, "label": "Texto principal sobre papel" },
@@ -44,6 +54,15 @@
     { "fg": "inkSoft", "bg": "tileEdge", "min": 3, "label": "Candado de nivel bloqueado" },
     { "fg": "ink", "bg": "tileFace", "min": 4.5, "label": "Número de nivel en el selector" },
     { "fg": "nightText", "bg": "nightPanel", "min": 4.5, "label": "Texto en tema noche" },
-    { "fg": "nightTileFace", "bg": "nightTable", "min": 3, "label": "Ficha sobre mesa noche" }
+    { "fg": "nightTileFace", "bg": "nightTable", "min": 3, "label": "Ficha sobre mesa noche" },
+    { "fg": "goldDark", "bg": "paper", "min": 3, "label": "Contorno de trofeo de oro" },
+    { "fg": "silverDark", "bg": "paper", "min": 3, "label": "Contorno de trofeo de plata" },
+    { "fg": "bronzeDark", "bg": "paper", "min": 3, "label": "Contorno de trofeo de bronce" },
+    { "fg": "ink", "bg": "gold", "min": 3, "label": "Icono de insignia de oro" },
+    { "fg": "ink", "bg": "silver", "min": 3, "label": "Icono de insignia de plata" },
+    { "fg": "ink", "bg": "bronze", "min": 3, "label": "Icono de insignia de bronce" },
+    { "fg": "inkSoft", "bg": "locked", "min": 3, "label": "Icono de insignia sin conseguir" },
+    { "fg": "white", "bg": "error", "min": 4.5, "label": "Insignia «Nuevo» del reto diario" },
+    { "fg": "ink", "bg": "tileFace", "min": 4.5, "label": "Número del día en el calendario" }
   ]
 }

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+  <!--
+    Sello del reto diario (plan §6.6): una camelia en tinta roja dentro de un círculo doble, como
+    un sello de tinta. La animación de estampar (caída, golpe y salpicadura de tinta) se hace con
+    CSS (ui.css, .stamp), en lugar de una hoja de sprites: pesa menos y respeta "reducir
+    animaciones" (ADR-0009).
+  -->
+  <defs>
+    <path id="stamp-petal" d="M0-3.5c-5.5-3-6.75-10.5-1.5-15.25.5-.5 1-.5 1.5 0 5.25 4.75 4 12.25 0 15.25z"/>
+  </defs>
+  <g fill="none" stroke="#B3261E" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="32" cy="32" r="28.5" stroke-width="3.5" stroke-dasharray="40 3 22 2.5 60 3.5 50 2"/>
+    <circle cx="32" cy="32" r="23.5" stroke-width="1.75" stroke-opacity="0.85"/>
+  </g>
+  <g transform="translate(32 32)" fill="#B3261E" fill-opacity="0.9" stroke="#B3261E" stroke-width="1.25" stroke-linejoin="round">
+    <use href="#stamp-petal"/>
+    <use href="#stamp-petal" transform="rotate(72)"/>
+    <use href="#stamp-petal" transform="rotate(144)"/>
+    <use href="#stamp-petal" transform="rotate(216)"/>
+    <use href="#stamp-petal" transform="rotate(288)"/>
+  </g>
+  <circle cx="32" cy="32" r="4.25" fill="#F7F1E3"/>
+  <g fill="#B3261E">
+    <circle cx="32" cy="30" r="1.1"/>
+    <circle cx="33.9" cy="32.75" r="1.1"/>
+    <circle cx="30.1" cy="32.75" r="1.1"/>
+  </g>
+</svg>

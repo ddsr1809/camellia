@@ -176,6 +176,7 @@ El **tiempo objetivo** se calcula a partir del número de pares y de la dificult
 - Una única moneda blanda: **monedas** (nombre temático provisional: "hojas de té"). Sin moneda premium para no complicar.
 - **Se gana:** completar nivel (10 + 5 por estrella), reto diario (50), primer combo master del día (20), logros (50–200), anuncio con recompensa opcional (×2 en la pantalla de victoria, máx. 5 al día).
 - **Se gasta:** pista extra (40), barajar extra (60), +60 s en Experto (80), temas de fichas y fondos (1500–3000). [AJUSTAR]
+- **Fase 6** (ADR-0009): las monedas se ganan ya (niveles: 10 + 5 por estrella la primera vez y 5 por cada estrella nueva; reto diario 50; primer Combo Master del día 20; logros) y se ven en el menú y en la victoria. Se gastan desde la Fase 9.
 
 ### 7.2 Anuncios (detalle en la Fase 9)
 - **Con recompensa** (siempre opcionales): pista extra, barajar extra, duplicar monedas, +60 s.
@@ -203,14 +204,17 @@ El **tiempo objetivo** se calcula a partir del número de pares y de la dificult
 - Al completarlo: **sello** en el calendario + 50 monedas + animación del sello.
 - Se pueden jugar los **días pasados del mes en curso** (sin límite) para completar el calendario. Los días futuros están bloqueados. Los meses anteriores quedan cerrados. [VALIDAR qué permite el original]
 - Notificación local opcional (por defecto **desactivada**; se ofrece tras completar el primer reto): "Tu reto de hoy está listo".
+- **Implementado en la Fase 6** (ADR-0009): `dailyPlan` de `@mahjong/core` con ritmo semanal (lunes más corto, fin de semana con 10 filas); días pasados del mes en curso jugables, futuros bloqueados y meses anteriores cerrados; repetir un día sellado solo mejora el récord. La **racha** cuenta los días seguidos en que se completó el reto **ese mismo día** (D12). El recordatorio se programa a las 10:00 [AJUSTAR] donde la plataforma tiene notificaciones locales (Android, Fase 8).
 
 ### 8.2 Trofeos mensuales
 - Un objeto distinto por mes (abanico, farolillo, tetera, camelia…).
 - **Bronce:** ≥ 10 días del mes completados · **Plata:** ≥ 20 · **Oro:** todos los días del mes.
 - Se muestran en la **vitrina de trofeos** (por año).
+- **Implementado en la Fase 6:** 12 objetos (farolillo, abanico, camelia, cometa, tetera, sombrilla, campanilla de viento, koi, luna de la cosecha, hoja de arce, taza de té, pino nevado), un diseño por mes teñido de bronce, plata u oro; ventana "¡Nuevo trofeo!" al subir de metal.
 
 ### 8.3 Logros (20–30 al lanzar)
 Ejemplos: primer par, primer deslizamiento, 10/100/1000 pares, primer Combo Master, 10 Combo Master, racha de 3/7/30 retos diarios, completar 10/50/100/500 niveles, 3 estrellas en 25 niveles, primer trofeo de oro, completar un evento, cambiar de tema.
+**Implementado en la Fase 6:** 26 logros como datos (`ACHIEVEMENTS` de `@mahjong/content`) con premio de 50/100/200 monedas según su metal; se comprueban al terminar cada tablero y al abrir el juego. Los de eventos y temas llegan con sus fases.
 
 ### 8.4 Eventos de temporada y postales
 - Evento = rango de fechas + set de niveles temáticos (15–30) + fondo + música (+ set de fichas opcional).
@@ -220,7 +224,7 @@ Ejemplos: primer par, primer deslizamiento, 10/100/1000 pares, primer Combo Mast
 
 ### 8.5 Estadísticas
 Partidas, victorias por modo, mejor tiempo, pares totales, mejor combo, rachas del reto diario, porcentaje de días completados.
-**Implementado en la Fase 5** (salvo las del reto diario, Fase 6): tableros jugados y completados, porcentaje, tiempo de juego, parejas (y deslizando), mejor combo, Combo Master, pistas y barajadas; por modo, nivel actual, niveles completados, estrellas, niveles con 3 estrellas, mejor tiempo, mejor puntuación y, en Experto, tableros sin tiempo. Se suman al terminar cada tablero (D11).
+**Implementado en la Fase 5** (las del reto diario, en la Fase 6: retos completados, racha actual y mejor racha, días del mes, mejor tiempo y puntuación; más trofeos, logros y monedas ganadas): tableros jugados y completados, porcentaje, tiempo de juego, parejas (y deslizando), mejor combo, Combo Master, pistas y barajadas; por modo, nivel actual, niveles completados, estrellas, niveles con 3 estrellas, mejor tiempo, mejor puntuación y, en Experto, tableros sin tiempo. Se suman al terminar cada tablero (D11).
 
 ---
 
@@ -238,6 +242,7 @@ Partidas, victorias por modo, mejor tiempo, pares totales, mejor combo, rachas d
 - Momentos de guardado: cada par, al pausar, al ir a segundo plano, antes de cada anuncio y de cada compra.
 - **Exportar/importar copia** (código o archivo) desde Ajustes: mitiga el problema de "perdí todo al cambiar de teléfono" antes de que existan cuentas.
 - **Implementado en la Fase 5** (ADR-0008): `SaveData` v1 (ajustes, tutorial, progreso y mejores resultados por modo, estadísticas) en la clave `save`, copia de la versión anterior en `save.prev` y una partida a medias por modo en `game.<modo>` (`semilla + acciones + tiempos`, se reconstruye con los mismos puntos y deshacer). El progreso del prototipo se migra al modo Normal. Reto diario, trofeos, logros, monedas, compras y eventos se añaden en sus fases con su migración; exportar/importar llega con la pantalla de Ajustes (Fase 7).
+- **Fase 6** (ADR-0009): `SaveData` v2 con `daily`, `trophies`, `achievements`, `wallet`, `stats.daily` y los ajustes del recordatorio (la migración desde v1 solo rellena valores por defecto); el reto a medias va en su propia clave `game.daily`.
 
 ---
 
@@ -285,3 +290,6 @@ Cuentas, nube, rankings, torneos, multijugador (Etapa D); iOS (Etapa C); web/esc
 | D9 | Tutorial de deslizar con el tablero lleno no tiene deslizamientos | El nivel 2 empieza al 80 % de densidad. Implementado en la Fase 5 | Validar con usuarios |
 | D10 | ¿"Otro tablero" desbloquea el nivel siguiente sin ganar? | Sí: nadie se queda atascado en un nivel (no da estrellas). Implementado en la Fase 5 | Validar en la beta |
 | D11 | ¿Cuándo cuentan las estadísticas de un tablero? | Al terminarlo (ganado, sin tiempo o abandonado tras jugar algo); un tablero abierto y cerrado sin jugar no cuenta | Fase 5 |
+| D12 | ¿Jugar días pasados alarga la racha? | No: la racha cuenta solo los retos completados el mismo día; los días pasados sí cuentan para el calendario y el trofeo. Implementado en la Fase 6 | Validar en la beta |
+| D13 | ¿Monedas antes de la tienda? | Sí: se ganan desde la Fase 6 y se gastan desde la Fase 9 | Fase 9 |
+| D14 | Hora del recordatorio diario | 10:00 local, una notificación fija; elegir la hora en Ajustes si los testers lo piden | Fase 10 |

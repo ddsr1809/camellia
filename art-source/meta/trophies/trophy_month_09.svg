@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+  <!--
+    Trofeo mensual (plan §6.6): Luna de la cosecha (septiembre). Un diseño por mes teñido de bronce, plata u oro: el oro
+    va en los atributos y la interfaz cambia el metal con CSS sobre las clases metal, metal-line,
+    metal-light y metal-light-line (ui.css, .trophy-art). Luz desde arriba a la izquierda (guía de estilo §4).
+  -->
+  <path class="metal metal-line" d="M24 6.5a13.5 13.5 0 1 1 0 27 13.5 13.5 0 1 1 0-27z" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="metal-light" d="M17 13.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 1 1 0-5zM28.5 21a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7zM27 11.5a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 1 1 0-3.5z" fill="#F3D58E"/>
+  <path class="metal metal-line" d="M8.5 34.5c0-2.5 2-4 4.25-3.5.75-2.5 3.5-3.75 5.75-2.5 1.5-1.5 4.5-1.25 5.5 1 2.5-.5 4.5 1.25 4.5 3.5 0 .5 0 1-.25 1.5z" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="metal metal-line" d="M14 38.5h20l2.5 6h-25z" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path class="metal-light-line" d="M16.5 41h7" fill="none" stroke="#F3D58E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

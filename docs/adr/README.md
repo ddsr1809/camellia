@@ -16,3 +16,4 @@ Para crear uno: copiar `0000-plantilla.md` con el siguiente número y un título
 | [0006](0006-prototipo-jugable.md) | Prototipo jugable: render HiDPI, fichas placeholder, entrada y Android de depuración | Aceptada |
 | [0007](0007-ayudas-combos-y-puntuacion.md) | Ayudas, combos, puntuación y estrellas; partidas reproducibles con barajar y deshacer | Aceptada |
 | [0008](0008-progresion-modos-y-guardado.md) | Curva de niveles por modo, guardado versionado, menús, tutorial interactivo y tiempo límite de Experto | Aceptada |
+| [0009](0009-reto-diario-trofeos-y-logros.md) | Reto diario sin servidor, calendario, trofeos mensuales, logros, monedas y recordatorio | Aceptada |

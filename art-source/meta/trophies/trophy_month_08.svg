@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+  <!--
+    Trofeo mensual (plan §6.6): Pez koi (agosto). Un diseño por mes teñido de bronce, plata u oro: el oro
+    va en los atributos y la interfaz cambia el metal con CSS sobre las clases metal, metal-line,
+    metal-light y metal-light-line (ui.css, .trophy-art). Luz desde arriba a la izquierda (guía de estilo §4).
+  -->
+  <path class="metal metal-line" d="M7 22.5c5-8.5 15-11 23-5.5 2.5 1.75 4.5 2.25 6.5 1.25l4.5-3.75-1.75 8.5 1.75 8.5-4.5-3.75c-2-1-4-.5-6.5 1.25-8 5.5-18 3-23-6.5z" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="metal metal-line" d="M19 13.5c2-3 5.5-5 9.5-4.75-1 2.5-3 4.5-5.5 5.75" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="metal metal-line" d="M20.5 30.5c1 2.75 3.5 4.75 6.5 5-1-2.5-2.75-4.25-5-5.25" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="metal-line" d="M12.5 20.75a1.5 1.5 0 1 0 0 .01z" fill="#8A6418" stroke="#8A6418" stroke-width="1.6"/>
+  <path class="metal-line" d="M27 16.5c-2 3-2 8.5 0 12M31.5 18.5c-1.25 2-1.25 6 0 8" fill="none" stroke="#8A6418" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="metal-light-line" d="M11 18.5c2-2.5 4.5-4 7.5-4.5" fill="none" stroke="#F3D58E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="metal metal-line" d="M14 38.5h20l2.5 6h-25z" fill="#D4A33B" stroke="#8A6418" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path class="metal-light-line" d="M16.5 41h7" fill="none" stroke="#F3D58E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

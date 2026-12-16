@@ -1,26 +1,50 @@
 import './ui/ui.css';
 
-import { createTranslator, type MessageKey, resolveLocale } from '@mahjong/content';
+import {
+  ACHIEVEMENTS,
+  createTranslator,
+  type MessageKey,
+  monthlyTrophy,
+  resolveLocale,
+} from '@mahjong/content';
 import {
   comboMultiplier,
   CORE_RULES_VERSION,
   countTiles,
+  DAILY_VERSION,
+  dailyAvailability,
   type GameMode,
+  isDailyPlayable,
   isGameMode,
   LEVEL_CURVE_VERSION,
   MAX_COMBO_LEVEL,
+  monthDates,
+  monthOf,
   type Move,
+  parseIsoDate,
+  parseMonthKey,
+  shiftMonth,
+  toIsoDate,
+  type TrophyTier,
+  weekdayOf,
 } from '@mahjong/core';
+import type { AnalyticsParams } from '@mahjong/platform';
 import { createWebPlatform } from '@mahjong/platform/web';
 import { AUTO, Game, Scale } from 'phaser';
 import { createPlaceholderSfx, type SfxName } from './audio/placeholderSfx';
-import { formatTime, GameSession } from './game/session';
+import { formatTime, type GameSlot, GameSession } from './game/session';
 import { slideTarget, tutorialSlideMove, tutorialStepFor, tutorialTapMove } from './game/tutorial';
 import {
+  achievementValues,
+  dailyStreaksOf,
+  type GameRewards,
   type GameSummary,
   markTutorial,
   modeSummary,
+  monthProgress,
   recordGame,
+  rewardsBetween,
+  unlockAchievements,
   unlockLevel,
   winRate,
 } from './save/records';
@@ -28,8 +52,17 @@ import type { TutorialStep } from './save/saveData';
 import { openSaveStore, type SaveStore } from './save/saveStore';
 import { GameScene, type PairClearedInfo } from './scenes/GameScene';
 import { applyThemeVariables, colors } from './theme';
-import { createHud, type ModalContent } from './ui/hud';
-import { createScreens, type LevelCell, pageOfLevel, type StatsSection } from './ui/screens';
+import { createHud, type ModalBadge, type ModalContent } from './ui/hud';
+import { badgeArt, chestOpenArt, stampArt, trophyArt } from './ui/metaArt';
+import {
+  type CalendarDay,
+  type CalendarModel,
+  createScreens,
+  type DailyCardModel,
+  type LevelCell,
+  pageOfLevel,
+  type StatsSection,
+} from './ui/screens';
 
 function requireElement(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -52,6 +85,18 @@ applyThemeVariables(document.documentElement);
 const multiplierFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const numberFormat = new Intl.NumberFormat(locale);
 const percentFormat = new Intl.NumberFormat(locale, { style: 'percent' });
+const dayFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+const longDayFormat = new Intl.DateTimeFormat(locale, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+const fullDateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'long' });
+const monthYearFormat = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
+const monthFormat = new Intl.DateTimeFormat(locale, { month: 'long' });
+const shortMonthFormat = new Intl.DateTimeFormat(locale, { month: 'short' });
+const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
+const clockFormat = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
 
 // Fase 8: aquí se elegirá la plataforma (Capacitor en Android/iOS, web en el navegador).
 const platform = createWebPlatform({ debugAnalytics: import.meta.env.DEV });
@@ -59,7 +104,10 @@ const sfx = createPlaceholderSfx();
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const query = new URLSearchParams(location.search);
 
-type ModalKind = 'pause' | 'win' | 'blocked' | 'timeout' | 'settings';
+type ModalKind = 'pause' | 'win' | 'blocked' | 'timeout' | 'settings' | 'reward';
+
+/** Recordatorio diario (GDD §8.1): una notificación local a esta hora [AJUSTAR]. */
+const REMINDER = { id: 6001, hour: 10, minute: 0 } as const;
 
 let store: SaveStore | null = null;
 let session: GameSession | null = null;
@@ -75,6 +123,11 @@ const combosLogged = new Set<number>();
 let timeWarned = false;
 /** Página del selector de niveles que se vio por última vez en cada modo. */
 const levelsPage: Partial<Record<GameMode, number>> = {};
+/**
+ * Ventanas de recompensa pendientes (trofeo nuevo, oferta del recordatorio): se muestran una tras
+ * otra al llegar al calendario o al menú después de un reto diario.
+ */
+const pendingRewards: (() => ModalContent)[] = [];
 
 const root = requireElement('ui');
 const hud = createHud(root, t, locale, {
@@ -155,6 +208,17 @@ async function boot(): Promise<void> {
   store = s;
   sfx.setEnabled(s.data.settings.sound);
   hud.setLoading(null);
+  const today = todayIso();
+  // Logros que ya se cumplían (p. ej. con datos de antes de la Fase 6) se dan al abrir el juego.
+  const before = s.data;
+  void s.update((d) => unlockAchievements(d, today));
+  const unlocked = rewardsBetween(before, s.data);
+  announceRewards(unlocked, 'boot');
+  if (unlocked.achievements.length > 0) pendingRewards.push(() => achievementsReward(unlocked));
+  // Un reto a medias de un mes que ya terminó no se puede seguir: cuenta como abandonado.
+  const savedDaily = s.savedDaily();
+  if (savedDaily !== null && !isDailyPlayable(savedDaily, today)) abandonGame('daily');
+  void refreshReminder();
   // `?mode=` y `?level=N` abren un tablero directamente (pruebas con usuarios, depuración).
   const modeFromUrl = query.get('mode');
   const levelFromUrl = Number.parseInt(query.get('level') ?? '', 10);
@@ -201,6 +265,7 @@ function showMenu(): void {
   const mode = s.data.settings.mode;
   const summary = modeSummary(s.data.progress[mode]);
   const saved = savedLevel(mode);
+  const coins = s.data.wallet.coins;
   screens.showMenu({
     mode,
     playLabel:
@@ -208,6 +273,8 @@ function showMenu(): void {
         ? t('menu.play', { level: numberFormat.format(summary.nextLevel) })
         : t('menu.continue', { level: numberFormat.format(saved) }),
     progress: { completed: summary.completed, total: summary.total, stars: summary.stars },
+    coins: { value: numberFormat.format(coins), label: t('coins.amount', { count: coins }) },
+    daily: dailyCard(),
     onPlay: () => playMode(mode),
     onMode: (next) => {
       selectMode(next);
@@ -215,16 +282,54 @@ function showMenu(): void {
     },
     onLevels: () => showLevels(mode),
     onStats: () => showStats(),
+    onTrophies: () => showTrophies(),
+    onAchievements: () => showAchievements(),
     onSettings: () => openSettings(),
   });
   platform.analytics.logEvent('screen_view', { screen: 'menu', mode });
+  showPendingRewards(500);
+}
+
+/** Tarjeta del reto de hoy para el menú (wireframe 2.2). */
+function dailyCard(): DailyCardModel {
+  const s = requireStore();
+  const today = todayIso();
+  const status = s.data.daily[today] ? 'done' : savedDailyDate() === today ? 'progress' : 'new';
+  const streak = dailyStreaksOf(s.data, today).current;
+  return {
+    date: dayFormat.format(localDate(today)),
+    status,
+    streak: t('menu.streak', { count: streak }),
+    action: t(
+      status === 'done'
+        ? 'daily.calendar'
+        : status === 'progress'
+          ? 'menu.dailyContinue'
+          : 'menu.dailyPlay',
+    ),
+    onAction: () => (status === 'done' ? showCalendar() : playDaily(today)),
+    onCalendar: () => showCalendar(),
+  };
+}
+
+/** La partida en memoria, si es la de ese hueco y se puede seguir. */
+function liveIn(slot: GameSlot): GameSession | null {
+  const live = session;
+  return live && live.slot === slot && isResumable(live) ? live : null;
 }
 
 /** Nivel de la partida a medias del modo (en memoria o guardada), o `null`. */
 function savedLevel(mode: GameMode): number | null {
-  const live = session;
-  if (live && live.mode === mode && isResumable(live)) return live.levelNumber;
+  const live = liveIn(mode);
+  if (live) return live.levelNumber;
   return requireStore().savedLevels()[mode] ?? null;
+}
+
+/** Fecha del reto diario a medias (en memoria o guardado), o `null`. */
+function savedDailyDate(): string | null {
+  const live = liveIn('daily');
+  if (live) return live.daily;
+  return requireStore().savedDaily();
 }
 
 function isResumable(s: GameSession): boolean {
@@ -240,8 +345,7 @@ function selectMode(mode: GameMode): void {
 
 /** "Jugar"/"Continuar" del menú: la partida a medias del modo o el siguiente nivel. */
 function playMode(mode: GameMode): void {
-  const live = session;
-  if (live && live.mode === mode && isResumable(live)) {
+  if (liveIn(mode)) {
     enterGame();
     return;
   }
@@ -316,6 +420,36 @@ function showStats(): void {
       ],
       [t('stats.comboMasters'), numberFormat.format(stats.comboMasters)],
       [t('stats.helpers'), numberFormat.format(stats.hints + stats.shuffles)],
+      [t('stats.trophies'), numberFormat.format(Object.keys(s.data.trophies).length)],
+      [
+        t('stats.achievements'),
+        t('achievements.count', {
+          done: numberFormat.format(unlockedAchievements(s.data.achievements)),
+          total: numberFormat.format(ACHIEVEMENTS.length),
+        }),
+      ],
+      [t('stats.coins'), numberFormat.format(s.data.wallet.earned)],
+    ],
+  };
+  const today = todayIso();
+  const streaks = dailyStreaksOf(s.data, today);
+  const month = monthProgress(s.data, monthOf(today));
+  const d = stats.daily;
+  const daily: StatsSection = {
+    title: t('stats.daily'),
+    rows: [
+      [t('stats.dailyCompleted'), numberFormat.format(Object.keys(s.data.daily).length)],
+      [t('stats.dailyStreak'), t('stats.days', { count: streaks.current })],
+      [t('stats.dailyBestStreak'), t('stats.days', { count: streaks.best })],
+      [
+        t('stats.dailyMonth'),
+        `${t('calendar.progress', {
+          completed: numberFormat.format(month.completed),
+          days: numberFormat.format(month.days),
+        })} (${percentFormat.format(month.completed / month.days)})`,
+      ],
+      [t('stats.bestTime'), d.bestTimeMs === null ? none : formatTime(d.bestTimeMs)],
+      [t('stats.bestScore'), d.bestScore > 0 ? numberFormat.format(d.bestScore) : none],
     ],
   };
   const perMode = (['relaxed', 'normal', 'expert'] as const).map((mode): StatsSection => {
@@ -332,7 +466,7 @@ function showStats(): void {
     if (mode === 'expert') rows.push([t('stats.timeouts'), numberFormat.format(m.timeouts)]);
     return { title: t(`mode.${mode}`), rows };
   });
-  screens.showStats({ sections: [general, ...perMode], onBack: () => showMenu() });
+  screens.showStats({ sections: [general, daily, ...perMode], onBack: () => showMenu() });
   platform.analytics.logEvent('screen_view', { screen: 'stats' });
 }
 
@@ -345,12 +479,470 @@ function formatDuration(ms: number): string {
   });
 }
 
+// ---------------------------------------------------------------------------------------------
+// Reto diario, trofeos y logros (GDD §8.1–8.3; wireframes 2.7 y 2.8)
+// ---------------------------------------------------------------------------------------------
+
+/** Fecha local de hoy (`AAAA-MM-DD`): el reto cambia a medianoche del jugador (GDD §8.1). */
+function todayIso(): string {
+  const now = new Date();
+  return toIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+/** `Date` local a mediodía de una fecha `AAAA-MM-DD` (solo para formatearla). */
+function localDate(iso: string): Date {
+  const parts = parseIsoDate(iso);
+  return parts ? new Date(parts.year, parts.month - 1, parts.day, 12) : new Date();
+}
+
+function monthDate(month: string): Date {
+  const parsed = parseMonthKey(month);
+  return parsed ? new Date(parsed.year, parsed.month - 1, 1, 12) : new Date();
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
+
+/** Primer día de la semana del idioma: 1 = lunes … 7 = domingo. */
+function firstDayOfWeek(): number {
+  type WeekInfoLocale = Intl.Locale & {
+    getWeekInfo?: () => { firstDay: number };
+    weekInfo?: { firstDay: number };
+  };
+  try {
+    const info = new Intl.Locale(locale) as WeekInfoLocale;
+    const first = info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay;
+    if (first && first >= 1 && first <= 7) return first;
+  } catch {
+    // Navegadores sin `Intl.Locale`: se usa la costumbre de cada idioma.
+  }
+  return locale === 'es' ? 1 : 7;
+}
+
+function tierName(tier: TrophyTier): string {
+  return t(`tier.${tier}`);
+}
+
+function trophyObjectName(month: string): string {
+  const parsed = parseMonthKey(month);
+  return t(`trophy.${monthlyTrophy(parsed?.month ?? 1).object}` as MessageKey);
+}
+
+function unlockedAchievements(unlocked: Readonly<Record<string, string>>): number {
+  return ACHIEVEMENTS.filter((a) => unlocked[a.id] !== undefined).length;
+}
+
+/** Mes más antiguo que se puede ver en el calendario y la vitrina. */
+function firstMonth(): string {
+  const s = requireStore();
+  let first = monthOf(todayIso());
+  const created = s.data.createdAt.slice(0, 7);
+  if (parseMonthKey(created) && created < first) first = created;
+  for (const date of Object.keys(s.data.daily)) {
+    const month = monthOf(date);
+    if (month < first) first = month;
+  }
+  return first;
+}
+
+/** Juega (o retoma) el reto del día `date`, si se puede jugar hoy (GDD §8.1). */
+function playDaily(date: string): void {
+  const s = requireStore();
+  if (!isDailyPlayable(date, todayIso())) return;
+  const live = liveIn('daily');
+  if (live && live.daily === date) {
+    enterGame();
+    return;
+  }
+  if (!live && s.savedDaily() === date) {
+    void resumeSaved('daily');
+    return;
+  }
+  abandonGame('daily');
+  begin(new GameSession({ daily: date }), false);
+}
+
+interface CalendarOptions {
+  /** Día que acaba de recibir su sello (se anima). */
+  readonly stamp?: string | null;
+}
+
+/** Calendario del reto diario (wireframe 2.7). */
+function showCalendar(month = monthOf(todayIso()), options: CalendarOptions = {}): void {
+  const s = requireStore();
+  leaveGame();
+  const today = todayIso();
+  const parsed = parseMonthKey(month);
+  if (!parsed) return;
+  const first = firstDayOfWeek();
+  const inProgress = savedDailyDate();
+  const dates = monthDates(parsed.year, parsed.month);
+  const days: CalendarDay[] = dates.map((date, i) => {
+    const availability = dailyAvailability(date, today);
+    const done = s.data.daily[date] !== undefined;
+    const label = capitalize(longDayFormat.format(localDate(date)));
+    const key: MessageKey = done
+      ? 'calendar.dayDone'
+      : date === inProgress
+        ? 'calendar.dayProgress'
+        : availability === 'today'
+          ? 'calendar.dayToday'
+          : availability === 'future'
+            ? 'calendar.dayFuture'
+            : availability === 'closed'
+              ? 'calendar.dayClosed'
+              : 'calendar.dayOpen';
+    return {
+      date,
+      day: i + 1,
+      availability,
+      done,
+      inProgress: date === inProgress,
+      label: t(key, { date: label }),
+    };
+  });
+  const progress = monthProgress(s.data, month);
+  const object = trophyObjectName(month);
+  const monthName = capitalize(monthYearFormat.format(monthDate(month)));
+  const streaks = dailyStreaksOf(s.data, today);
+  const weekdays = Array.from({ length: 7 }, (_, i) =>
+    // El 1 de enero de 2024 fue lunes.
+    weekdayFormat.format(new Date(2024, 0, 1 + ((first - 1 + i) % 7), 12)),
+  );
+  const firstDate = dates[0] ?? today;
+  screens.showCalendar({
+    month: monthName,
+    canPrev: month > firstMonth(),
+    canNext: month < monthOf(today),
+    onMonth: (delta) => showCalendar(shiftMonth(month, delta)),
+    trophy: {
+      art: trophyArt(parsed.month),
+      tier: progress.tier,
+      title: progress.tier ? `${object} · ${capitalize(tierName(progress.tier))}` : object,
+      completed: progress.completed,
+      days: progress.days,
+      progress: t('calendar.progress', {
+        completed: numberFormat.format(progress.completed),
+        days: numberFormat.format(progress.days),
+      }),
+      next: progress.next
+        ? t('calendar.next', { missing: progress.next.missing, tier: tierName(progress.next.tier) })
+        : t('calendar.gold'),
+    },
+    streak: `${t('menu.streak', { count: streaks.current })} · ${t('calendar.bestStreak', { count: streaks.best })}`,
+    weekdays,
+    offset: (weekdayOf(firstDate) + 1 - first + 7) % 7,
+    days,
+    selected: options.stamp ?? (monthOf(today) === month ? today : null),
+    stamp: options.stamp ?? null,
+    detail: (date) => calendarDetail(date),
+    onBack: () => showMenu(),
+  });
+  platform.analytics.logEvent('screen_view', { screen: 'calendar', month });
+  if (options.stamp) setTimeout(() => feedback('stamp'), 250);
+  showPendingRewards(options.stamp ? 1300 : 400);
+}
+
+/** Texto y botón del día elegido en el calendario. */
+function calendarDetail(date: string): ReturnType<CalendarModel['detail']> {
+  const s = requireStore();
+  const today = todayIso();
+  const availability = dailyAvailability(date, today);
+  if (availability === 'future') return { text: t('calendar.future') };
+  const record = s.data.daily[date];
+  const label = capitalize(longDayFormat.format(localDate(date)));
+  if (availability === 'closed') {
+    return {
+      text: record
+        ? `${label}. ${t('calendar.result', { score: numberFormat.format(record.score), time: formatTime(record.timeMs) })}`
+        : t('calendar.closed'),
+    };
+  }
+  const short = dayFormat.format(localDate(date));
+  const actionKey: MessageKey =
+    savedDailyDate() === date ? 'calendar.continue' : record ? 'calendar.replay' : 'calendar.play';
+  return {
+    text: record
+      ? `${label}. ${t('calendar.result', { score: numberFormat.format(record.score), time: formatTime(record.timeMs) })}`
+      : label,
+    action: {
+      label: t(actionKey, { date: short }),
+      kind: record && actionKey === 'calendar.replay' ? 'secondary' : 'reward',
+      onClick: () => playDaily(date),
+    },
+  };
+}
+
+/** Vitrina de trofeos por año (wireframe 2.8). */
+function showTrophies(year = Number(todayIso().slice(0, 4))): void {
+  const s = requireStore();
+  leaveGame();
+  const today = todayIso();
+  const firstYear = Number(firstMonth().slice(0, 4));
+  const currentYear = Number(today.slice(0, 4));
+  let won = 0;
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const month = `${String(year).padStart(4, '0')}-${String(i + 1).padStart(2, '0')}`;
+    const progress = monthProgress(s.data, month);
+    const tier = progress.tier;
+    if (tier) won++;
+    const name = capitalize(monthFormat.format(monthDate(month)));
+    const object = trophyObjectName(month);
+    const status = tier
+      ? t('trophies.won', { month: name, object, tier: tierName(tier) })
+      : t('trophies.none', { month: name });
+    const count = t('trophies.detail', {
+      month: name,
+      completed: numberFormat.format(progress.completed),
+      days: numberFormat.format(progress.days),
+    });
+    return {
+      label: capitalize(shortMonthFormat.format(monthDate(month))).replace(/\.$/, ''),
+      art: trophyArt(i + 1),
+      tier,
+      current: month === monthOf(today),
+      aria: status,
+      detail: tier ? `${status}. ${count}` : count,
+    };
+  });
+  screens.showTrophies({
+    year: String(year),
+    canPrev: year > firstYear,
+    canNext: year < currentYear,
+    onYear: (delta) => showTrophies(year + delta),
+    summary: t('trophies.count', { count: won }),
+    rule: t('trophies.rule'),
+    months,
+    onBack: () => showMenu(),
+  });
+  platform.analytics.logEvent('screen_view', { screen: 'trophies', year });
+}
+
+/** Lista de logros con su progreso (GDD §8.3). */
+function showAchievements(): void {
+  const s = requireStore();
+  leaveGame();
+  const values = achievementValues(s.data, todayIso());
+  const items = ACHIEVEMENTS.map((a) => {
+    const date = s.data.achievements[a.id];
+    const value = Math.min(values[a.metric], a.goal);
+    return {
+      title: t(`achievement.${a.id}` as MessageKey),
+      description: t(`achievementGoal.${a.metric}` as MessageKey, { count: a.goal }),
+      tier: a.tier,
+      art: badgeArt(a.icon),
+      done: date !== undefined,
+      status:
+        date !== undefined
+          ? t('achievements.unlocked', { date: fullDateFormat.format(localDate(date)) })
+          : t('achievements.progress', {
+              value: numberFormat.format(value),
+              goal: numberFormat.format(a.goal),
+            }),
+      progress: a.goal > 0 ? value / a.goal : 0,
+    };
+  });
+  screens.showAchievements({
+    summary: t('achievements.count', {
+      done: numberFormat.format(unlockedAchievements(s.data.achievements)),
+      total: numberFormat.format(ACHIEVEMENTS.length),
+    }),
+    items,
+    onBack: () => showMenu(),
+  });
+  platform.analytics.logEvent('screen_view', { screen: 'achievements' });
+}
+
+/** Insignias de los logros nuevos para una ventana. */
+function badgesFor(rewards: GameRewards): ModalContent['badges'] {
+  if (rewards.achievements.length === 0) return undefined;
+  const items: ModalBadge[] = rewards.achievements.map((a) => ({
+    title: t(`achievement.${a.id}` as MessageKey),
+    tier: a.tier,
+    svg: badgeArt(a.icon),
+  }));
+  return { heading: t('achievements.new', { count: items.length }), items };
+}
+
+/**
+ * Analítica de lo ganado y, si no hay una ventana que lo enseñe (abandono, arranque), un aviso
+ * breve con los logros nuevos.
+ */
+function announceRewards(rewards: GameRewards, where: 'modal' | 'toast' | 'boot'): void {
+  // `modal` y `boot`: lo enseña una ventana; `toast`: un aviso breve (abandono).
+  for (const a of rewards.achievements) {
+    platform.analytics.logEvent('achievement_unlocked', { id: a.id, tier: a.tier });
+  }
+  if (rewards.trophy) {
+    platform.analytics.logEvent('trophy_earned', {
+      month: rewards.trophy.month,
+      tier: rewards.trophy.tier,
+    });
+  }
+  if (rewards.coins > 0) {
+    platform.analytics.logEvent('coins_earned', { amount: rewards.coins, source: where });
+  }
+  if (where !== 'toast' || rewards.achievements.length === 0) return;
+  const [first] = rewards.achievements;
+  hud.toast(
+    t('achievements.toast', {
+      count: rewards.achievements.length,
+      title: first ? t(`achievement.${first.id}` as MessageKey) : '',
+    }),
+  );
+  feedback('achievement');
+}
+
+/** Muestra la siguiente ventana de recompensa pendiente tras `delayMs`. */
+function showPendingRewards(delayMs: number): void {
+  if (pendingRewards.length === 0) return;
+  const screen = screens.current();
+  setTimeout(() => {
+    if (openModal !== null || screens.current() !== screen) return;
+    const next = pendingRewards.shift();
+    if (!next) return;
+    const content = next();
+    if (content.art?.kind === 'trophy') feedback('trophy');
+    else feedback('open');
+    showModal('reward', content);
+  }, delayMs);
+}
+
+/** Cierra una ventana de recompensa y enseña la siguiente. */
+function closeReward(): void {
+  feedback('close');
+  hideModal();
+  showPendingRewards(250);
+}
+
+/** Logros conseguidos fuera de una partida (al abrir el juego con datos anteriores). */
+function achievementsReward(rewards: GameRewards): ModalContent {
+  return {
+    title: t('achievements.new', { count: rewards.achievements.length }),
+    art: { kind: 'chest', svg: chestOpenArt, label: t('win.coins') },
+    rows: [[t('win.coins'), `+${numberFormat.format(rewards.coins)}`]],
+    badges: badgesFor(rewards),
+    actions: [{ label: t('pause.resume'), kind: 'primary', onClick: () => closeReward() }],
+  };
+}
+
+function trophyReward(trophy: NonNullable<GameRewards['trophy']>): () => ModalContent {
+  return () => {
+    const parsed = parseMonthKey(trophy.month);
+    // En mitad de la frase, el mes va como lo escribe el idioma ("diciembre de 2026").
+    const monthName = monthYearFormat.format(monthDate(trophy.month));
+    const object = trophyObjectName(trophy.month);
+    const body = t('trophy.body', { object, tier: tierName(trophy.tier), month: monthName });
+    return {
+      title: t('trophy.new'),
+      art: { kind: 'trophy', svg: trophyArt(parsed?.month ?? 1), tier: trophy.tier, label: body },
+      body,
+      actions: [{ label: t('pause.resume'), kind: 'primary', onClick: () => closeReward() }],
+    };
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Recordatorio diario (notificación local; GDD §8.1)
+// ---------------------------------------------------------------------------------------------
+
+function reminderTime(): string {
+  return clockFormat.format(new Date(2024, 0, 1, REMINDER.hour, REMINDER.minute));
+}
+
+/** Vuelve a programar el aviso al abrir (textos en el idioma actual) si está activado. */
+async function refreshReminder(): Promise<void> {
+  const s = requireStore();
+  if (!s.data.settings.dailyReminder || !platform.notifications.available) return;
+  try {
+    await platform.notifications.scheduleDaily({
+      id: REMINDER.id,
+      title: t('notification.dailyTitle'),
+      body: t('notification.dailyBody'),
+      hour: REMINDER.hour,
+      minute: REMINDER.minute,
+    });
+  } catch (error) {
+    console.warn('[recordatorio] no se pudo programar', error);
+  }
+}
+
+/** Activa o desactiva el aviso diario. Devuelve si quedó como se pidió. */
+async function setReminder(on: boolean, source: 'settings' | 'offer'): Promise<boolean> {
+  const s = requireStore();
+  const notifications = platform.notifications;
+  let ok = true;
+  try {
+    if (on) {
+      const permission = await notifications.requestPermission();
+      const result =
+        permission === 'granted'
+          ? await notifications.scheduleDaily({
+              id: REMINDER.id,
+              title: t('notification.dailyTitle'),
+              body: t('notification.dailyBody'),
+              hour: REMINDER.hour,
+              minute: REMINDER.minute,
+            })
+          : { status: 'denied' as const };
+      ok = result.status === 'scheduled';
+    } else {
+      await notifications.cancel(REMINDER.id);
+    }
+  } catch (error) {
+    console.warn('[recordatorio] error', error);
+    ok = !on;
+  }
+  const enabled = on && ok;
+  void s.update((d) => ({
+    ...d,
+    settings: { ...d.settings, dailyReminder: enabled, reminderOffered: true },
+  }));
+  platform.analytics.logEvent('notification_optin', { enabled, requested: on, source });
+  if (on) hud.toast(ok ? t('reminder.on', { time: reminderTime() }) : t('reminder.denied'));
+  return ok;
+}
+
+/** Oferta del recordatorio tras el primer reto completado (una sola vez; GDD §8.1). */
+function reminderOffer(): ModalContent {
+  void requireStore().update((d) => ({
+    ...d,
+    settings: { ...d.settings, reminderOffered: true },
+  }));
+  return {
+    title: t('reminder.title'),
+    body: t('reminder.body', { time: reminderTime() }),
+    actions: [
+      {
+        label: t('reminder.yes'),
+        kind: 'primary',
+        onClick: () => {
+          closeReward();
+          void setReminder(true, 'offer');
+        },
+      },
+      {
+        label: t('reminder.no'),
+        onClick: () => {
+          platform.analytics.logEvent('notification_optin', {
+            enabled: false,
+            requested: false,
+            source: 'offer',
+          });
+          closeReward();
+        },
+      },
+    ],
+  };
+}
+
 function openSettings(): void {
   const s = requireStore();
   feedback('open');
   showModal('settings', {
     title: t('settings.title'),
-    toggles: settingsToggles(s),
+    toggles: settingsToggles(s, true),
     actions: [{ label: t('common.close'), kind: 'primary', onClick: () => closeSettings() }],
   });
 }
@@ -360,7 +952,27 @@ function closeSettings(): void {
   hideModal();
 }
 
-function settingsToggles(s: SaveStore): NonNullable<ModalContent['toggles']> {
+/**
+ * Interruptores de Ajustes y de la pausa. El recordatorio diario solo sale en Ajustes y donde la
+ * plataforma tiene notificaciones locales (no en la web; en Android llega con la Fase 8).
+ */
+function settingsToggles(s: SaveStore, withReminder = false): NonNullable<ModalContent['toggles']> {
+  const reminder: NonNullable<ModalContent['toggles']> =
+    withReminder && platform.notifications.available
+      ? [
+          {
+            label: t('settings.reminder'),
+            checked: s.data.settings.dailyReminder,
+            onChange: (on) => {
+              feedback('toggle');
+              void setReminder(on, 'settings').then((ok) => {
+                // Si el sistema no dio permiso, el interruptor vuelve a su sitio.
+                if (!ok && openModal === 'settings') openSettings();
+              });
+            },
+          },
+        ]
+      : [];
   return [
     {
       label: t('settings.sound'),
@@ -381,6 +993,7 @@ function settingsToggles(s: SaveStore): NonNullable<ModalContent['toggles']> {
         void s.update((d) => ({ ...d, settings: { ...d.settings, vibration: on } }));
       },
     },
+    ...reminder,
   ];
 }
 
@@ -410,14 +1023,23 @@ function startLevel(mode: GameMode, level: number): void {
   begin(new GameSession(level, mode), false);
 }
 
-/** Retoma la partida a medias guardada del modo; si ya no se puede, empieza su siguiente nivel. */
-async function resumeSaved(mode: GameMode): Promise<void> {
+/**
+ * Retoma la partida a medias guardada del modo (o del reto diario); si ya no se puede, empieza su
+ * siguiente nivel (o el mismo reto desde el principio).
+ */
+async function resumeSaved(slot: GameSlot): Promise<void> {
   const s = requireStore();
-  const saved = await s.loadGame(mode);
+  const saved = await s.loadGame(slot);
   const restored = saved ? GameSession.restore(saved) : null;
   if (!restored) {
-    await s.clearGame(mode);
-    startLevel(mode, s.data.progress[mode].unlocked);
+    await s.clearGame(slot);
+    if (slot !== 'daily') {
+      startLevel(slot, s.data.progress[slot].unlocked);
+    } else if (saved?.daily && isDailyPlayable(saved.daily, todayIso())) {
+      begin(new GameSession({ daily: saved.daily }), false);
+    } else {
+      showCalendar();
+    }
     return;
   }
   // La partida en memoria de otro modo sigue guardada; no se abandona.
@@ -439,7 +1061,8 @@ function begin(next: GameSession, resumed: boolean): void {
   // Primero se muestra el HUD: la escena mide el hueco del tablero para repartir las fichas.
   enterGame();
   scene.setSession(next);
-  hud.setLevel(next.levelNumber);
+  if (next.daily === null) hud.setLevel(next.levelNumber);
+  else hud.setTitle(t('hud.daily', { date: dayFormat.format(localDate(next.daily)) }));
   hud.setScore(next.score.points);
   hud.clearCombo();
   hud.setTilesLeft(countTiles(next.board));
@@ -449,9 +1072,17 @@ function begin(next: GameSession, resumed: boolean): void {
   tickClock();
   refreshHelpers();
   const params = next.level.params;
-  platform.analytics.logEvent(resumed ? 'level_resume' : 'level_start', {
-    level: next.levelNumber,
-    mode: next.mode,
+  const event =
+    next.daily === null
+      ? resumed
+        ? 'level_resume'
+        : 'level_start'
+      : resumed
+        ? 'daily_resume'
+        : 'daily_start';
+  platform.analytics.logEvent(event, {
+    ...gameParams(next),
+    ...(next.daily === null ? {} : { daily_version: DAILY_VERSION }),
     band: next.band,
     beat: next.beat,
     seed: next.spec.seed,
@@ -464,37 +1095,52 @@ function begin(next: GameSession, resumed: boolean): void {
 }
 
 /**
- * Cierra la partida a medias del modo antes de empezar otra: suma sus estadísticas como
- * abandonada y borra su guardado. Las partidas de otros modos se conservan.
+ * Cierra la partida a medias del modo (o del reto diario) antes de empezar otra: suma sus
+ * estadísticas como abandonada y borra su guardado. Las partidas de los otros huecos se conservan.
  */
-function abandonGame(mode: GameMode): void {
+function abandonGame(slot: GameSlot): void {
   const s = requireStore();
   const live = session;
-  if (live && live.mode === mode) {
+  if (live && live.slot === slot) {
     if (isResumable(live)) {
       logQuit(live, 'abandon');
-      record(live, 'abandoned');
+      announceRewards(record(live, 'abandoned'), 'toast');
     }
-    void s.clearGame(mode);
+    void s.clearGame(slot);
     return;
   }
-  if (s.savedLevels()[mode] === undefined) return;
+  const saved = slot === 'daily' ? s.savedDaily() !== null : s.savedLevels()[slot] !== undefined;
+  if (!saved) return;
   // Partida guardada de una sesión anterior: se reconstruye para contar lo que se jugó.
-  void s.loadGame(mode).then((saved) => {
-    const old = saved ? GameSession.restore(saved) : null;
-    if (old && old.hasProgress) record(old, 'abandoned');
+  void s.loadGame(slot).then((game) => {
+    const old = game ? GameSession.restore(game) : null;
+    if (old && old.hasProgress) announceRewards(record(old, 'abandoned'), 'toast');
   });
-  void s.clearGame(mode);
+  void s.clearGame(slot);
 }
 
-/** Suma el tablero a las estadísticas (y al progreso si se ganó). */
-function record(s: GameSession, outcome: GameSummary['outcome']): void {
+/** Parámetros de analítica que identifican el tablero: nivel y modo, o fecha del reto. */
+function gameParams(s: GameSession): AnalyticsParams {
+  return s.daily === null
+    ? { level: s.levelNumber, mode: s.mode }
+    : { daily: s.daily, mode: s.mode };
+}
+
+/**
+ * Suma el tablero a las estadísticas (y al progreso, el reto diario, los trofeos, los logros y las
+ * monedas si toca). Devuelve lo que se ganó para enseñarlo.
+ */
+function record(s: GameSession, outcome: GameSummary['outcome']): GameRewards {
   const result = outcome === 'won' ? s.result() : null;
   const c = s.counters;
-  void requireStore().update((d) =>
+  const store = requireStore();
+  const before = store.data;
+  void store.update((d) =>
     recordGame(d, {
       mode: s.mode,
       level: s.levelNumber,
+      ...(s.daily === null ? {} : { daily: s.daily }),
+      today: todayIso(),
       outcome,
       timeMs: s.elapsedMs(),
       pairs: c.pairs,
@@ -506,6 +1152,7 @@ function record(s: GameSession, outcome: GameSummary['outcome']): void {
       ...(result ? { result: { stars: result.stars, score: result.total } } : {}),
     }),
   );
+  return rewardsBetween(before, store.data);
 }
 
 /** Guarda la partida en curso (cada par, ayuda, pausa y al salir; GDD §10). */
@@ -518,22 +1165,30 @@ function saveCurrentGame(): void {
 function restartLevel(): void {
   const s = session;
   if (!s) return;
-  startLevel(s.mode, s.levelNumber);
+  if (s.daily === null) {
+    startLevel(s.mode, s.levelNumber);
+  } else if (isDailyPlayable(s.daily, todayIso())) {
+    abandonGame('daily');
+    begin(new GameSession({ daily: s.daily }), false);
+  } else {
+    // El mes del reto terminó mientras se jugaba: ya no se puede empezar de nuevo.
+    abandonGame('daily');
+    showCalendar();
+  }
 }
 
-/** "Otro tablero": desbloquea el siguiente sin ganar para no quedarse atascado. */
+/** "Otro tablero": desbloquea el siguiente sin ganar para no quedarse atascado (no en el reto). */
 function skipLevel(): void {
   const s = session;
-  if (!s) return;
+  if (!s || s.daily !== null) return;
   const next = s.levelNumber + 1;
   void requireStore().update((d) => unlockLevel(d, s.mode, next));
   startLevel(s.mode, next);
 }
 
 function logQuit(s: GameSession, reason: string): void {
-  platform.analytics.logEvent('level_quit', {
-    level: s.levelNumber,
-    mode: s.mode,
+  platform.analytics.logEvent(s.daily === null ? 'level_quit' : 'daily_quit', {
+    ...gameParams(s),
     reason,
     pairs: s.counters.pairs,
     tiles_left: countTiles(s.board),
@@ -609,8 +1264,7 @@ function onPairCleared(info: PairClearedInfo): void {
   if (combo >= 2 && !combosLogged.has(combo)) {
     combosLogged.add(combo);
     platform.analytics.logEvent('combo_reached', {
-      level: s.levelNumber,
-      mode: s.mode,
+      ...gameParams(s),
       level_of_combo: combo,
     });
   }
@@ -624,13 +1278,18 @@ function onWin(): void {
   clearTutorial();
   hud.clearCombo();
   const result = s.result();
-  const previous = store.data.progress[s.mode].levels[String(s.levelNumber)];
+  const daily = s.daily;
+  const previous =
+    daily === null
+      ? store.data.progress[s.mode].levels[String(s.levelNumber)]
+      : store.data.daily[daily];
   const { pairs, slidePairs, invalidTaps, bounces, hints, manualShuffles, autoShuffles, undos } =
     s.counters;
   const time = s.elapsedMs();
-  platform.analytics.logEvent('level_complete', {
-    level: s.levelNumber,
-    mode: s.mode,
+  const today = todayIso();
+  platform.analytics.logEvent(daily === null ? 'level_complete' : 'daily_complete', {
+    ...gameParams(s),
+    ...(daily === null ? {} : { on_time: daily === today, first: !previous }),
     time_s: Math.round(time / 1000),
     target_s: Math.round(s.targetMs / 1000),
     score: result.total,
@@ -648,8 +1307,9 @@ function onWin(): void {
     undos,
   });
   sessionRecorded = true;
-  record(s, 'won');
-  void store.clearGame(s.mode);
+  const rewards = record(s, 'won');
+  void store.clearGame(s.slot);
+  announceRewards(rewards, 'modal');
 
   const rows: [string, string][] = [[t('win.score'), numberFormat.format(result.total)]];
   if (result.timeBonus > 0) {
@@ -657,34 +1317,69 @@ function onWin(): void {
   }
   if (s.rules.showTimer) rows.push([t('win.time'), formatTime(time)]);
   rows.push([t('win.bestCombo'), `x${multiplierFormat.format(comboMultiplier(result.bestCombo))}`]);
+  if (rewards.coins > 0) rows.push([t('win.coins'), `+${numberFormat.format(rewards.coins)}`]);
   const isRecord = !!previous && result.total > previous.score;
-  showModal('win', {
-    title: t('win.title'),
+  const common = {
     stars: { count: result.stars, label: t('win.stars', { count: result.stars }) },
     ...(isRecord ? { body: t('win.record') } : {}),
     rows,
-    actions: [
-      {
-        label: t('win.next'),
-        kind: 'primary',
-        onClick: () => startLevel(s.mode, s.levelNumber + 1),
-      },
-      { label: t('win.retry'), onClick: () => startLevel(s.mode, s.levelNumber) },
-      { label: t('win.menu'), onClick: () => showMenu() },
-    ],
-  });
+    badges: badgesFor(rewards),
+  };
+  if (daily === null) {
+    showModal('win', {
+      title: t('win.title'),
+      ...common,
+      actions: [
+        {
+          label: t('win.next'),
+          kind: 'primary',
+          onClick: () => startLevel(s.mode, s.levelNumber + 1),
+        },
+        { label: t('win.retry'), onClick: () => startLevel(s.mode, s.levelNumber) },
+        { label: t('win.menu'), onClick: () => showMenu() },
+      ],
+    });
+  } else {
+    // Reto diario (wireframes, flujo 2): sello → calendario → trofeo (si sube de metal) →
+    // oferta del recordatorio (la primera vez).
+    const stamp = rewards.stamp;
+    if (rewards.trophy) pendingRewards.push(trophyReward(rewards.trophy));
+    const s2 = store.data.settings;
+    if (stamp && platform.notifications.available && !s2.reminderOffered && !s2.dailyReminder) {
+      pendingRewards.push(() => reminderOffer());
+    }
+    const dayLabel = dayFormat.format(localDate(daily));
+    showModal('win', {
+      title: t('daily.win'),
+      ...(stamp
+        ? { art: { kind: 'stamp', svg: stampArt, label: t('daily.stamp', { date: dayLabel }) } }
+        : {}),
+      ...common,
+      actions: [
+        {
+          label: t('daily.calendar'),
+          kind: 'primary',
+          onClick: () => showCalendar(monthOf(daily), { stamp }),
+        },
+        { label: t('win.menu'), onClick: () => showMenu() },
+      ],
+    });
+    if (stamp) setTimeout(() => feedback('stamp'), 200);
+  }
   // Un "ding" por estrella, al ritmo en que caen (ver .star en ui.css).
   for (let i = 1; i <= result.stars; i++) {
     setTimeout(() => sfx.play('star', { level: i }), 350 + (i - 1) * 280);
   }
+  const after = 350 + result.stars * 280 + 150;
+  if (rewards.coins > 0) setTimeout(() => feedback('reward'), after);
+  if (rewards.achievements.length > 0) setTimeout(() => feedback('achievement'), after + 350);
 }
 
 function onBlocked(): void {
   const s = session;
   if (!s || s.status !== 'blocked') return;
   platform.analytics.logEvent('level_blocked', {
-    level: s.levelNumber,
-    mode: s.mode,
+    ...gameParams(s),
     tiles_left: countTiles(s.board),
     time_s: Math.round(s.elapsedMs() / 1000),
   });
@@ -703,7 +1398,11 @@ function showBlockedModal(reason: 'shuffle' | 'no-shuffles' | 'stuck'): void {
   const s = session;
   if (!s) return;
   const restart = { label: t('blocked.restart'), onClick: () => restartLevel() };
-  const skip = { label: t('blocked.skip'), onClick: () => skipLevel() };
+  // En el reto diario no hay "otro tablero": se ofrece volver al menú.
+  const skip =
+    s.daily === null
+      ? { label: t('blocked.skip'), onClick: () => skipLevel() }
+      : { label: t('win.menu'), onClick: () => showMenu() };
   if (reason === 'shuffle') {
     showModal('blocked', {
       title: t('blocked.title'),
@@ -738,17 +1437,18 @@ function onTimeUp(): void {
   hud.setTime(formatTime(0), true);
   feedback('timeUp');
   platform.analytics.logEvent('level_fail', {
-    level: s.levelNumber,
-    mode: s.mode,
+    ...gameParams(s),
     tiles_left: countTiles(s.board),
     pairs: s.counters.pairs,
   });
   sessionRecorded = true;
-  record(s, 'timeout');
-  void requireStore().clearGame(s.mode);
+  const rewards = record(s, 'timeout');
+  void requireStore().clearGame(s.slot);
+  announceRewards(rewards, 'modal');
   showModal('timeout', {
     title: t('timeout.title'),
     body: t('timeout.body'),
+    badges: badgesFor(rewards),
     actions: [
       { label: t('timeout.retry'), kind: 'primary', onClick: () => restartLevel() },
       { label: t('win.menu'), onClick: () => showMenu() },
@@ -770,8 +1470,7 @@ function useHint(): void {
   feedback('hint');
   if (s.counters.hints > used) {
     platform.analytics.logEvent('hint_used', {
-      level: s.levelNumber,
-      mode: s.mode,
+      ...gameParams(s),
       source: 'free',
       left: s.hintsLeft ?? -1,
       kind: move.type,
@@ -801,8 +1500,7 @@ function shuffleNow(auto: boolean): void {
   feedback('shuffle');
   hud.clearCombo();
   platform.analytics.logEvent('shuffle_used', {
-    level: s.levelNumber,
-    mode: s.mode,
+    ...gameParams(s),
     source: auto ? 'auto' : 'free',
     quality: result.quality,
     left: s.shufflesLeft ?? -1,
@@ -829,7 +1527,7 @@ function useUndo(): void {
   hud.setScore(s.score.points);
   hud.setTilesLeft(countTiles(s.board));
   hud.clearCombo();
-  platform.analytics.logEvent('undo_used', { level: s.levelNumber, mode: s.mode });
+  platform.analytics.logEvent('undo_used', gameParams(s));
   saveCurrentGame();
   refreshHelpers();
 }
@@ -989,7 +1687,7 @@ function openPause(): void {
     actions: [
       { label: t('pause.resume'), kind: 'primary', onClick: () => closePause() },
       { label: t('pause.restart'), onClick: () => restartLevel() },
-      { label: t('pause.skip'), onClick: () => skipLevel() },
+      ...(s.daily === null ? [{ label: t('pause.skip'), onClick: () => skipLevel() }] : []),
       { label: t('pause.menu'), onClick: () => showMenu() },
     ],
   });
@@ -1056,7 +1754,17 @@ platform.lifecycle.onBackButton(() => {
     return true;
   }
   if (openModal === 'blocked') return true;
-  if (screen === 'levels' || screen === 'stats') {
+  if (openModal === 'reward') {
+    closeReward();
+    return true;
+  }
+  if (
+    screen === 'levels' ||
+    screen === 'stats' ||
+    screen === 'calendar' ||
+    screen === 'trophies' ||
+    screen === 'achievements'
+  ) {
     showMenu();
     return true;
   }
@@ -1075,6 +1783,8 @@ if (import.meta.env.DEV) {
       locale,
       startLevel,
       showMenu,
+      showCalendar,
+      playDaily,
       session: () => session,
       save: () => store?.data,
     },

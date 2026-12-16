@@ -1,24 +1,36 @@
 import {
+  DAILY_MODE,
+  daysInMonth,
   DEFAULT_GAME_MODE,
   GAME_MODES,
   type GameMode,
   isGameMode,
+  isIsoDate,
   MAX_COMBO_LEVEL,
+  monthOf,
+  parseMonthKey,
   type Stars,
+  TROPHY_TIERS,
+  trophyTier,
+  type TrophyTier,
 } from '@mahjong/core';
-import type { SavedGame } from '../game/session';
+import type { GameSlot, SavedGame } from '../game/session';
 
 /**
  * Datos guardados del jugador (GDD §10), versionados y con migraciones. Todo se valida al leer:
  * un campo dañado o desconocido vuelve a su valor por defecto sin perder el resto.
  *
- * Esta fase guarda ajustes, tutorial, progreso por modo (nivel desbloqueado y mejor resultado de
- * cada nivel) y estadísticas. Las partidas en curso van aparte, una por modo, porque se escriben
- * en cada par (`saveStore.ts`). El reto diario, trofeos, logros, monedas, compras y eventos se
- * añaden en sus fases subiendo `SAVE_VERSION` con su migración.
+ * Guarda ajustes, tutorial, progreso por modo (nivel desbloqueado y mejor resultado de cada nivel),
+ * estadísticas y, desde la versión 2 (Fase 6), el reto diario, los trofeos mensuales, los logros y
+ * las monedas. Las partidas en curso van aparte, una por modo y otra para el reto, porque se
+ * escriben en cada par (`saveStore.ts`). Compras y eventos se añaden en sus fases subiendo
+ * `SAVE_VERSION` con su migración.
+ *
+ * Historial: v1 (Fase 5) → v2 (Fase 6): se añaden `daily`, `trophies`, `achievements`, `wallet`,
+ * `stats.daily` y los ajustes del recordatorio. La migración solo rellena valores por defecto.
  */
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** Pasos del tutorial (GDD §6): nivel 1 tocar, nivel 2 deslizar, nivel 3 ayudas. */
 export const TUTORIAL_STEPS = ['tap', 'slide', 'helpers'] as const;
@@ -29,6 +41,10 @@ export interface Settings {
   readonly vibration: boolean;
   /** Último modo elegido en el menú (GDD §4: se recuerda). */
   readonly mode: GameMode;
+  /** Notificación local diaria "Tu reto de hoy está listo" (GDD §8.1: desactivada por defecto). */
+  readonly dailyReminder: boolean;
+  /** Ya se ofreció el recordatorio tras el primer reto completado (solo se ofrece una vez). */
+  readonly reminderOffered: boolean;
 }
 
 /** Mejor resultado de un nivel ganado. */
@@ -59,7 +75,7 @@ export interface ModeStats {
   readonly bestScore: number;
 }
 
-/** Estadísticas (GDD §8.5). Las rachas del reto diario llegan con la Fase 6. */
+/** Estadísticas (GDD §8.5). Las rachas del reto diario se calculan desde `SaveData.daily`. */
 export interface PlayStats {
   readonly pairs: number;
   readonly slidePairs: number;
@@ -73,6 +89,27 @@ export interface PlayStats {
   /** Tiempo jugado (ms, sin pausas). */
   readonly playTimeMs: number;
   readonly byMode: Readonly<Record<GameMode, ModeStats>>;
+  /** Tableros del reto diario (no cuentan en `byMode`: no son niveles del modo). */
+  readonly daily: ModeStats;
+}
+
+/** Mejor resultado del reto de un día completado (GDD §8.1). */
+export interface DailyRecord {
+  readonly stars: Stars;
+  readonly score: number;
+  readonly timeMs: number;
+  readonly wins: number;
+  /** Fecha local (`AAAA-MM-DD`) en que se completó por primera vez: si es la del reto, cuenta para la racha. */
+  readonly completedOn: string;
+}
+
+/** Monedas ("hojas de té", GDD §7.1). Se ganan desde la Fase 6 y se gastan desde la Fase 9. */
+export interface Wallet {
+  readonly coins: number;
+  /** Total ganado desde el principio (estadísticas y logros futuros). */
+  readonly earned: number;
+  /** Último día en que se cobró el bono del primer Combo Master del día. */
+  readonly comboBonusOn: string | null;
 }
 
 export interface SaveData {
@@ -84,9 +121,24 @@ export interface SaveData {
   readonly tutorial: readonly TutorialStep[];
   readonly progress: Readonly<Record<GameMode, ModeProgress>>;
   readonly stats: PlayStats;
+  /** Retos diarios completados, por fecha `AAAA-MM-DD`. */
+  readonly daily: Readonly<Record<string, DailyRecord>>;
+  /** Mejor trofeo de cada mes (`AAAA-MM`). */
+  readonly trophies: Readonly<Record<string, TrophyTier>>;
+  /** Logros conseguidos: identificador → fecha local `AAAA-MM-DD`. */
+  readonly achievements: Readonly<Record<string, string>>;
+  readonly wallet: Wallet;
 }
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, vibration: true, mode: DEFAULT_GAME_MODE };
+export const DEFAULT_SETTINGS: Settings = {
+  sound: true,
+  vibration: true,
+  mode: DEFAULT_GAME_MODE,
+  dailyReminder: false,
+  reminderOffered: false,
+};
+
+const EMPTY_WALLET: Wallet = { coins: 0, earned: 0, comboBonusOn: null };
 
 const EMPTY_PROGRESS: ModeProgress = { unlocked: 1, levels: {} };
 
@@ -116,7 +168,12 @@ export function createSaveData(nowIso: string): SaveData {
       comboMasters: 0,
       playTimeMs: 0,
       byMode: perMode(() => EMPTY_MODE_STATS),
+      daily: EMPTY_MODE_STATS,
     },
+    daily: {},
+    trophies: {},
+    achievements: {},
+    wallet: EMPTY_WALLET,
   };
 }
 
@@ -132,7 +189,7 @@ export interface LegacyPrototypeProgress {
   readonly tipsSeen?: unknown;
 }
 
-/** Convierte el progreso del prototipo en datos v1 (el nivel pasa al modo Normal). */
+/** Convierte el progreso del prototipo en datos actuales (el nivel pasa al modo Normal). */
 export function migrateLegacyProgress(legacy: LegacyPrototypeProgress, nowIso: string): SaveData {
   const base = createSaveData(nowIso);
   const level = positiveInt(legacy.level, 1);
@@ -159,15 +216,17 @@ export function parseSaveData(raw: unknown, nowIso: string): SaveData | null {
     // lo que se entiende. El original queda en `save.prev` al primer guardado (saveStore.ts).
     console.warn(`[guardado] versión ${raw.version} > ${SAVE_VERSION}: lectura parcial`);
   }
-  // Aquí irán las migraciones: `if (raw.version === 1) raw = migrateV1toV2(raw)`, etc.
-  return sanitizeV1(raw, nowIso);
+  // v1 → v2: los campos nuevos no existen y se leen con su valor por defecto. Las migraciones
+  // que cambien la forma de un campo irán aquí: `if (raw.version === 2) raw = migrateV2toV3(raw)`.
+  return sanitize(raw, nowIso);
 }
 
-function sanitizeV1(raw: Record<string, unknown>, nowIso: string): SaveData {
+function sanitize(raw: Record<string, unknown>, nowIso: string): SaveData {
   const settings = isRecord(raw.settings) ? raw.settings : {};
   const progress = isRecord(raw.progress) ? raw.progress : {};
   const stats = isRecord(raw.stats) ? raw.stats : {};
   const byMode = isRecord(stats.byMode) ? stats.byMode : {};
+  const daily = sanitizeDaily(raw.daily);
   return {
     version: SAVE_VERSION,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowIso,
@@ -176,6 +235,8 @@ function sanitizeV1(raw: Record<string, unknown>, nowIso: string): SaveData {
       sound: bool(settings.sound, DEFAULT_SETTINGS.sound),
       vibration: bool(settings.vibration, DEFAULT_SETTINGS.vibration),
       mode: isGameMode(settings.mode) ? settings.mode : DEFAULT_SETTINGS.mode,
+      dailyReminder: bool(settings.dailyReminder, DEFAULT_SETTINGS.dailyReminder),
+      reminderOffered: bool(settings.reminderOffered, DEFAULT_SETTINGS.reminderOffered),
     },
     tutorial: tutorialSteps(raw.tutorial),
     progress: perMode((mode) => sanitizeProgress(progress[mode])),
@@ -189,7 +250,94 @@ function sanitizeV1(raw: Record<string, unknown>, nowIso: string): SaveData {
       comboMasters: count(stats.comboMasters),
       playTimeMs: count(stats.playTimeMs),
       byMode: perMode((mode) => sanitizeModeStats(byMode[mode])),
+      daily: sanitizeModeStats(stats.daily),
     },
+    daily,
+    trophies: sanitizeTrophies(raw.trophies, daily),
+    achievements: sanitizeAchievements(raw.achievements),
+    wallet: sanitizeWallet(raw.wallet),
+  };
+}
+
+function sanitizeDaily(raw: unknown): Record<string, DailyRecord> {
+  const days: Record<string, DailyRecord> = {};
+  if (!isRecord(raw)) return days;
+  for (const [date, value] of Object.entries(raw)) {
+    if (!isIsoDate(date) || !isRecord(value)) continue;
+    const stars = value.stars;
+    if (stars !== 1 && stars !== 2 && stars !== 3) continue;
+    days[date] = {
+      stars,
+      score: count(value.score),
+      timeMs: count(value.timeMs),
+      wins: Math.max(1, count(value.wins)),
+      // No se puede completar antes del propio día; si falta, se toma un día después (sin racha).
+      completedOn:
+        isIsoDate(value.completedOn) && value.completedOn >= date ? value.completedOn : date,
+    };
+  }
+  return days;
+}
+
+/** Trofeos guardados, nunca por debajo de lo que dicen los días completados. */
+function sanitizeTrophies(
+  raw: unknown,
+  daily: Readonly<Record<string, DailyRecord>>,
+): Record<string, TrophyTier> {
+  const trophies: Record<string, TrophyTier> = {};
+  if (isRecord(raw)) {
+    for (const [month, tier] of Object.entries(raw)) {
+      if (!parseMonthKey(month)) continue;
+      if (typeof tier === 'string' && (TROPHY_TIERS as readonly string[]).includes(tier)) {
+        trophies[month] = tier as TrophyTier;
+      }
+    }
+  }
+  for (const [month, tier] of Object.entries(monthlyTiers(daily))) {
+    const stored = trophies[month];
+    if (!stored || TROPHY_TIERS.indexOf(tier) > TROPHY_TIERS.indexOf(stored)) {
+      trophies[month] = tier;
+    }
+  }
+  return trophies;
+}
+
+/** Trofeo que dan los días completados de cada mes. */
+export function monthlyTiers(
+  daily: Readonly<Record<string, DailyRecord>>,
+): Record<string, TrophyTier> {
+  const counts = new Map<string, number>();
+  for (const date of Object.keys(daily)) {
+    const month = monthOf(date);
+    counts.set(month, (counts.get(month) ?? 0) + 1);
+  }
+  const tiers: Record<string, TrophyTier> = {};
+  for (const [month, completed] of counts) {
+    const parsed = parseMonthKey(month);
+    if (!parsed) continue;
+    const tier = trophyTier(completed, daysInMonth(parsed.year, parsed.month));
+    if (tier) tiers[month] = tier;
+  }
+  return tiers;
+}
+
+function sanitizeAchievements(raw: unknown): Record<string, string> {
+  const unlocked: Record<string, string> = {};
+  if (!isRecord(raw)) return unlocked;
+  // Se conservan también los de versiones más nuevas del juego (ids desconocidos).
+  for (const [id, date] of Object.entries(raw)) {
+    if (/^[a-z0-9_]{1,40}$/.test(id) && isIsoDate(date)) unlocked[id] = date;
+  }
+  return unlocked;
+}
+
+function sanitizeWallet(raw: unknown): Wallet {
+  if (!isRecord(raw)) return EMPTY_WALLET;
+  const coins = count(raw.coins);
+  return {
+    coins,
+    earned: Math.max(coins, count(raw.earned)),
+    comboBonusOn: isIsoDate(raw.comboBonusOn) ? raw.comboBonusOn : null,
   };
 }
 
@@ -228,9 +376,13 @@ function sanitizeModeStats(raw: unknown): ModeStats {
   };
 }
 
-/** Valida una partida en curso leída del almacenamiento. */
-export function parseSavedGame(raw: unknown, mode: GameMode): SavedGame | null {
-  if (!isRecord(raw) || raw.mode !== mode) return null;
+/** Valida una partida en curso leída del almacenamiento (`slot`: un modo o el reto diario). */
+export function parseSavedGame(raw: unknown, slot: GameSlot): SavedGame | null {
+  if (!isRecord(raw)) return null;
+  const mode = slot === 'daily' ? DAILY_MODE : slot;
+  if (raw.mode !== mode) return null;
+  const daily = raw.daily;
+  if (slot === 'daily' ? !isIsoDate(daily) : daily !== undefined) return null;
   const times = raw.times;
   if (!Array.isArray(times) || !times.every((t) => typeof t === 'number' && t >= 0)) return null;
   const numbers = [
@@ -253,7 +405,8 @@ export function parseSavedGame(raw: unknown, mode: GameMode): SavedGame | null {
   if (typeof raw.actions !== 'string') return null;
   return {
     mode,
-    level: positiveInt(raw.level, 1),
+    ...(slot === 'daily' ? { daily: daily as string } : {}),
+    level: slot === 'daily' ? 0 : positiveInt(raw.level, 1),
     seed: raw.seed as number,
     rulesVersion: raw.rulesVersion as number,
     generatorVersion: raw.generatorVersion as number,

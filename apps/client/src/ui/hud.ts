@@ -6,7 +6,7 @@ import starEmpty from '../../../../art-source/ui/ui_star_empty.svg?raw';
 import starFull from '../../../../art-source/ui/ui_star_full.svg?raw';
 import timerIcon from '../../../../art-source/ui/ui_icon_timer.svg?raw';
 import handImage from '../../../../art-source/ui/ui_tutorial_hand.svg?raw';
-import type { Translate } from '@mahjong/content';
+import type { MedalTier, Translate } from '@mahjong/content';
 import { el } from './dom';
 
 /**
@@ -39,13 +39,34 @@ export interface ModalToggle {
   readonly onChange: (checked: boolean) => void;
 }
 
+/** Ilustración grande sobre el título: sello del reto, trofeo nuevo o cofre de recompensa. */
+export interface ModalArt {
+  readonly kind: 'stamp' | 'trophy' | 'chest';
+  /** SVG en línea. */
+  readonly svg: string;
+  /** Metal del trofeo (tiñe el SVG). */
+  readonly tier?: MedalTier;
+  /** Texto para lectores de pantalla. */
+  readonly label: string;
+}
+
+/** Insignia de un logro recién conseguido. */
+export interface ModalBadge {
+  readonly title: string;
+  readonly tier: MedalTier;
+  readonly svg: string;
+}
+
 export interface ModalContent {
   readonly title: string;
+  readonly art?: ModalArt;
   readonly body?: string;
   /** Estrellas ganadas (1–3) y su texto para lectores de pantalla. */
   readonly stars?: { readonly count: number; readonly label: string };
   /** Filas etiqueta–valor (resumen de la victoria). */
   readonly rows?: readonly (readonly [label: string, value: string])[];
+  /** Logros nuevos, con su encabezado. */
+  readonly badges?: { readonly heading: string; readonly items: readonly ModalBadge[] } | undefined;
   readonly toggles?: readonly ModalToggle[];
   readonly actions: readonly ModalAction[];
 }
@@ -86,6 +107,8 @@ export interface Hud {
   /** Oculta el HUD mientras se ven las pantallas de menú. */
   setVisible(visible: boolean): void;
   setLevel(level: number): void;
+  /** Título del HUD cuando no es un nivel (p. ej. "Reto · 16 dic"). */
+  setTitle(text: string): void;
   setScore(points: number): void;
   setTilesLeft(count: number): void;
   setTime(text: string, warning?: boolean): void;
@@ -101,7 +124,10 @@ export interface Hud {
   floatText(x: number, y: number, text: string): void;
   /** Texto grande de combo ("¡Genial!", "Combo Master") sobre el tablero. */
   showComboText(text: string, master: boolean): void;
-  /** Aviso breve (p. ej. barajado automático); también lo anuncian los lectores de pantalla. */
+  /**
+   * Aviso breve (p. ej. barajado automático o un logro); también lo anuncian los lectores de
+   * pantalla. Se ve encima del juego y de las pantallas de menú.
+   */
   toast(text: string): void;
   /** Burbuja del tutorial; `null` la quita. */
   coach(content: CoachContent | null): void;
@@ -195,7 +221,7 @@ export function createHud(
   hand.innerHTML = handImage;
   hand.hidden = true;
 
-  hud.append(top, combo, boardSlot, bottom, effects, status, coach, hand, loading);
+  hud.append(top, combo, boardSlot, bottom, effects, coach, hand, loading);
 
   const backdrop = el('div', 'modal-backdrop');
   backdrop.hidden = true;
@@ -205,7 +231,8 @@ export function createHud(
   modal.setAttribute('aria-labelledby', 'modal-title');
   backdrop.append(modal);
 
-  root.append(hud, backdrop);
+  // El aviso va fuera del HUD para que también se vea sobre los menús (el HUD se oculta allí).
+  root.append(hud, status, backdrop);
 
   /** Con una ventana abierta, todo lo demás de la capa HTML queda fuera de los lectores. */
   const setBackgroundHidden = (hidden: boolean): void => {
@@ -246,6 +273,9 @@ export function createHud(
     boardSlot,
     setVisible: (visible) => {
       hud.hidden = !visible;
+    },
+    setTitle: (text) => {
+      level.textContent = text;
     },
     setLevel: (n) => {
       level.textContent = t('hud.level', { level: n });
@@ -393,6 +423,17 @@ function helperButton(
 
 function renderModal(modal: HTMLElement, content: ModalContent): void {
   modal.innerHTML = '';
+  if (content.art) {
+    const art = el('div', `modal-art is-${content.art.kind}`);
+    art.setAttribute('role', 'img');
+    art.setAttribute('aria-label', content.art.label);
+    const inner = el('span', content.art.kind === 'trophy' ? 'trophy-art' : 'modal-art-svg');
+    if (content.art.tier) inner.dataset.tier = content.art.tier;
+    inner.innerHTML = content.art.svg;
+    art.append(inner);
+    modal.append(art);
+  }
+
   const title = el('h2', 'modal-title', content.title);
   title.id = 'modal-title';
   modal.append(title);
@@ -421,6 +462,25 @@ function renderModal(modal: HTMLElement, content: ModalContent): void {
       list.append(row);
     }
     modal.append(list);
+  }
+
+  if (content.badges?.items.length) {
+    const box = el('section', 'modal-badges');
+    if (content.badges.heading !== content.title) {
+      box.append(el('h3', 'modal-badges-heading', content.badges.heading));
+    }
+    const list = el('ul', 'modal-badge-list');
+    for (const item of content.badges.items) {
+      const entry = el('li', 'modal-badge');
+      const badge = el('span', 'badge badge-small');
+      badge.dataset.tier = item.tier;
+      badge.setAttribute('aria-hidden', 'true');
+      badge.innerHTML = item.svg;
+      entry.append(badge, el('span', '', item.title));
+      list.append(entry);
+    }
+    box.append(list);
+    modal.append(box);
   }
 
   if (content.toggles?.length) {

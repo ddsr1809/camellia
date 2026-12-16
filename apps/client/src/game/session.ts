@@ -5,6 +5,8 @@ import {
   comboRemainingMs,
   CORE_RULES_VERSION,
   createGameRecord,
+  DAILY_MODE,
+  DAILY_VERSION,
   decodeActions,
   DEFAULT_GAME_MODE,
   encodeActions,
@@ -38,7 +40,13 @@ import {
   timeLeftMs,
   timeLimitMs,
 } from '@mahjong/core';
-import { levelSpec } from './levels';
+import { dailySpec, levelSpec } from './levels';
+
+/** Hueco de guardado de una partida a medias: uno por modo y otro para el reto diario. */
+export type GameSlot = GameMode | 'daily';
+
+/** Qué tablero se juega: un nivel del modo o el reto diario de una fecha. */
+export type PuzzleTarget = number | { readonly daily: string };
 
 /** Contadores de la partida, también para la prueba con usuarios (docs/playtest-fase3.md). */
 export interface SessionStats {
@@ -66,10 +74,14 @@ export interface SessionStats {
  */
 export interface SavedGame {
   readonly mode: GameMode;
+  /** Fecha del reto diario (`AAAA-MM-DD`); sin ella es un nivel del modo. */
+  readonly daily?: string;
+  /** Nivel del modo (0 en el reto diario). */
   readonly level: number;
   readonly seed: number;
   readonly rulesVersion: number;
   readonly generatorVersion: number;
+  /** `LEVEL_CURVE_VERSION` en los niveles y `DAILY_VERSION` en el reto diario. */
   readonly curveVersion: number;
   /** Acciones con `encodeActions`. */
   readonly actions: string;
@@ -100,7 +112,10 @@ interface Snapshot {
  * nada de Phaser ni del DOM; la escena y la interfaz lo consultan.
  */
 export class GameSession {
+  /** Nivel del modo (0 en el reto diario). */
   readonly levelNumber: number;
+  /** Fecha del reto diario (`AAAA-MM-DD`) o `null` si es un nivel. */
+  readonly daily: string | null;
   readonly mode: GameMode;
   readonly rules: ModeRules;
   readonly band: LevelBand;
@@ -139,15 +154,21 @@ export class GameSession {
   private runningSince: number | null = null;
   private readonly now: () => number;
 
+  /**
+   * @param target nivel del modo (número) o `{ daily: 'AAAA-MM-DD' }` para el reto diario, que se
+   *   juega siempre en `DAILY_MODE` (se ignora `mode`).
+   */
   constructor(
-    levelNumber: number,
+    target: PuzzleTarget,
     mode: GameMode = DEFAULT_GAME_MODE,
     now: () => number = () => performance.now(),
   ) {
-    const spec = levelSpec(mode, levelNumber);
-    this.levelNumber = spec.level;
-    this.mode = mode;
-    this.rules = MODE_RULES[mode];
+    const daily = typeof target === 'number' ? null : target.daily;
+    const spec = daily === null ? levelSpec(mode, target as number) : dailySpec(daily);
+    this.levelNumber = 'level' in spec ? spec.level : 0;
+    this.daily = daily;
+    this.mode = spec.mode;
+    this.rules = MODE_RULES[this.mode];
     this.band = spec.band;
     this.beat = spec.beat;
     this.spec = { seed: spec.seed, params: spec.params };
@@ -155,7 +176,7 @@ export class GameSession {
     this.currentBoard = this.level.board;
     this.currentStatus = getBoardStatus(this.currentBoard);
     this.targetMs = targetTimeMs(this.level.metrics.pairs, this.level.params.difficulty);
-    this.timeLimitMs = timeLimitMs(mode, this.targetMs);
+    this.timeLimitMs = timeLimitMs(this.mode, this.targetMs);
     this.hintsLeftCount = this.rules.hints;
     this.shufflesLeftCount = this.rules.shuffles;
     this.now = now;
@@ -163,6 +184,11 @@ export class GameSession {
 
   get board(): Board {
     return this.currentBoard;
+  }
+
+  /** Hueco de guardado de la partida. */
+  get slot(): GameSlot {
+    return this.daily === null ? this.mode : 'daily';
   }
 
   get status(): BoardStatus {
@@ -394,11 +420,12 @@ export class GameSession {
   snapshot(): SavedGame {
     return {
       mode: this.mode,
+      ...(this.daily === null ? {} : { daily: this.daily }),
       level: this.levelNumber,
       seed: this.spec.seed,
       rulesVersion: CORE_RULES_VERSION,
       generatorVersion: GENERATOR_VERSION,
-      curveVersion: LEVEL_CURVE_VERSION,
+      curveVersion: this.daily === null ? LEVEL_CURVE_VERSION : DAILY_VERSION,
       actions: encodeActions(this.actionList),
       times: [...this.actionTimes],
       elapsedMs: Math.round(this.elapsedMs()),
@@ -416,10 +443,12 @@ export class GameSession {
    * entonces se descarta; el progreso del modo no se pierde).
    */
   static restore(saved: SavedGame, now?: () => number): GameSession | null {
+    const daily = saved.daily ?? null;
     if (
       saved.rulesVersion !== CORE_RULES_VERSION ||
       saved.generatorVersion !== GENERATOR_VERSION ||
-      saved.curveVersion !== LEVEL_CURVE_VERSION
+      saved.curveVersion !== (daily === null ? LEVEL_CURVE_VERSION : DAILY_VERSION) ||
+      (daily !== null && saved.mode !== DAILY_MODE)
     ) {
       return null;
     }
@@ -430,7 +459,7 @@ export class GameSession {
       return null;
     }
     if (actions.length !== saved.times.length) return null;
-    const session = new GameSession(saved.level, saved.mode, now);
+    const session = new GameSession(daily === null ? saved.level : { daily }, saved.mode, now);
     if (session.spec.seed !== saved.seed) return null;
 
     const shuffles = actions.filter((a) => a.type === 'shuffle').length;

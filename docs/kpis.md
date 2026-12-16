@@ -31,7 +31,7 @@ Objetivo: ≥ 85 % completa el tutorial; ≥ 70 % llega al nivel 4.
 
 | Evento | Parámetros | KPI que alimenta |
 |---|---|---|
-| `screen_view` | `screen` (menu/levels/stats), `mode` | Uso de los menús |
+| `screen_view` | `screen` (menu/levels/stats/calendar/trophies/achievements), `mode` | Uso de los menús |
 | `level_start` / `level_resume` | `mode`, `level`, `seed`, `band`, `beat` (normal/breather/long), `rows`, `cols`, `kinds`, `target_s` | Niveles por sesión, abandono, partidas retomadas |
 | `level_complete` | `mode`, `level`, `time_s`, `stars`, `score`, `hints`, `shuffles`, `max_combo`, `slides`, `taps` | Dificultad, estrellas |
 | `level_blocked` | `mode`, `level`, `tiles_left`, `action` (shuffle/restart/quit) | Curva de dificultad |
@@ -41,8 +41,13 @@ Objetivo: ≥ 85 % completa el tutorial; ≥ 70 % llega al nivel 4.
 | `shuffle_used` | `mode`, `level`, `source` (auto/free/coins/ad), `quality` | Uso de barajar |
 | `undo_used` | `mode`, `level` (solo Relajado) | Uso de deshacer |
 | `combo_reached` | `level_of_combo` (2–5, una vez por nivel de combo y tablero), `mode` | Diversión, logros |
-| `daily_start` / `daily_complete` | `date`, `is_past_day`, `time_s`, `stars` | Reto diario |
-| `trophy_earned` | `month`, `metal` | Metajuego |
+| `daily_start` / `daily_resume` | `daily` (fecha), `seed`, `daily_version`, `rows`, `cols`, `kinds`, `target_s` | Reto diario |
+| `daily_complete` | `daily`, `on_time` (el reto de hoy), `first` (primera vez ese día), `time_s`, `stars`, `score`, ayudas | Reto diario, rachas |
+| `daily_quit` | `daily`, `tiles_left`, `time_s` | Abandono del reto |
+| `trophy_earned` | `month`, `tier` | Metajuego |
+| `achievement_unlocked` | `id`, `tier` | Metajuego |
+| `coins_earned` | `amount`, `source` (modal/toast/boot) | Economía |
+| `notification_optin` | `enabled`, `requested`, `source` (offer/settings) | Retención (recordatorio) |
 | `postcard_earned` | `event_id`, `index` | Eventos |
 | `ad_offer` / `ad_watched` | `placement`, `type` (rewarded/interstitial) | Monetización |
 | `purchase` | `product_id`, `price`, `currency` | Monetización |

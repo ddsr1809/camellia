@@ -242,6 +242,13 @@ Notas: la pausa está arriba a la izquierda, lejos de las ayudas. Los contadores
 > llegan en sus fases), el selector de niveles (pestañas de modo, páginas de 30 niveles, candado,
 > estrellas y marca de completado), las estadísticas, el tutorial de los niveles 1–3 y la ventana
 > "Se acabó el tiempo" de Experto (ADR-0008).
+>
+> **Fase 6:** el menú añade la tarjeta "Reto de hoy" (fecha, racha, insignia "Nuevo", jugar,
+> continuar o ver el calendario), las monedas arriba a la derecha y los accesos a Trofeos y Logros
+> (el de la tienda llega en la Fase 9). Implementados el calendario (2.7, con navegación entre
+> meses, detalle del día y botón de jugar, continuar o repetir), la vitrina de trofeos (2.8), la
+> pantalla de logros y el flujo 2: victoria con sello → calendario → "¡Nuevo trofeo!" →
+> oferta del recordatorio (ADR-0009).
 
 ### 2.12 Tutorial (nivel 1)
 ```

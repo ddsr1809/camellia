@@ -383,9 +383,10 @@ body {
   }
 }
 
-/* Aviso breve (barajado automático). */
+/* Aviso breve (barajado automático, logros). Fuera del HUD: también se ve sobre los menús. */
 .hud-toast {
   position: absolute;
+  z-index: 8;
   left: 50%;
   bottom: calc(var(--safe-bottom) + 6.5rem);
   max-width: min(24rem, 90%);
@@ -907,16 +908,117 @@ button {
 
 .menu {
   gap: 1rem;
+  /* Con la tarjeta del reto y cuatro accesos puede no caber en teléfonos bajos: se desplaza. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .menu-top {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Monedas ("hojas de té") en la barra superior del menú. */
+.coins {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--touch);
+  margin: 0;
+  padding: 0.25rem 0.875rem 0.25rem 0.375rem;
+  border: 2px solid var(--color-wood);
+  border-radius: 2rem;
+  background: var(--color-paper);
+  font-family: var(--font-numbers);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.coins-icon svg {
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 .menu-brand {
   margin: auto 0 0;
   text-align: center;
+}
+
+/* Botón de recompensa (reto diario): dorado con texto tinta (contraste comprobado en la paleta). */
+.btn-reward {
+  border: 0;
+  background: var(--color-gold);
+  color: var(--color-ink);
+  box-shadow: 0 2px 0 var(--color-gold-dark);
+}
+
+/* Tarjeta "Reto de hoy" (wireframe 2.2). */
+.daily-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-color: var(--color-gold);
+}
+
+.daily-card.is-done {
+  border-color: var(--color-tile-edge);
+}
+
+.daily-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.daily-mark {
+  flex: none;
+  color: var(--color-jade);
+}
+
+.daily-mark svg {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.daily-mark.is-stamp svg {
+  width: 3rem;
+  height: 3rem;
+  transform: rotate(-12deg);
+}
+
+.daily-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.daily-title {
+  margin: 0;
+  color: var(--color-jade);
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.daily-date {
+  margin: 0.125rem 0 0;
+  color: var(--color-ink-soft);
+  font-size: 1rem;
+}
+
+/* Insignia "Nuevo" junto al título. */
+.pill {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 1rem;
+  background: var(--color-error);
+  color: var(--color-white);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: middle;
 }
 
 .menu-title {
@@ -956,6 +1058,10 @@ button {
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
   margin-bottom: auto;
+}
+
+.menu-links .tile-btn {
+  min-height: 4.75rem;
 }
 
 .tile-btn {
@@ -1145,6 +1251,14 @@ button {
   font-weight: 700;
 }
 
+/* Título de mes o año entre las flechas (calendario y vitrina). */
+h2.pager-label {
+  flex: 1;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
 .stats-section {
   padding: 1rem 1.25rem;
 }
@@ -1180,6 +1294,516 @@ button {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* ------------------------------------------------------------------------------------------- */
+/* Metajuego: calendario, trofeos, logros y recompensas (Fase 6)                               */
+/* ------------------------------------------------------------------------------------------- */
+
+.screen[data-screen='calendar'],
+.screen[data-screen='trophies'],
+.screen[data-screen='achievements'] {
+  background-image: var(--calendar-bg);
+}
+
+.calendar,
+.trophies,
+.achievements {
+  gap: 0.5rem;
+}
+
+/*
+ * Trofeos: un SVG por mes en oro; el metal se cambia aquí. Sin trofeo: silueta gris (wireframe
+ * 2.8). Las clases las ponen los SVG de art-source/meta/trophies/.
+ */
+.trophy-art {
+  display: block;
+  --metal: var(--color-gold);
+  --metal-dark: var(--color-gold-dark);
+  --metal-light: var(--color-gold-light);
+}
+
+.trophy-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.trophy-art[data-tier='silver'] {
+  --metal: var(--color-silver);
+  --metal-dark: var(--color-silver-dark);
+  --metal-light: var(--color-silver-light);
+}
+
+.trophy-art[data-tier='bronze'] {
+  --metal: var(--color-bronze);
+  --metal-dark: var(--color-bronze-dark);
+  --metal-light: var(--color-bronze-light);
+}
+
+.trophy-art[data-tier='none'] {
+  --metal: var(--color-locked);
+  --metal-dark: var(--color-locked-dark);
+  --metal-light: var(--color-locked);
+}
+
+.trophy-art .metal {
+  fill: var(--metal);
+}
+
+.trophy-art .metal-line {
+  stroke: var(--metal-dark);
+}
+
+.trophy-art .metal-light {
+  fill: var(--metal-light);
+}
+
+.trophy-art .metal-light-line {
+  stroke: var(--metal-light);
+}
+
+/* Calendario del reto diario (wireframe 2.7). */
+.calendar-trophy {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+}
+
+.calendar-trophy .trophy-art {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+}
+
+.calendar-trophy-info {
+  display: grid;
+  flex: 1;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.calendar-trophy-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.calendar-trophy-text,
+.calendar-streak {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 1rem;
+}
+
+.calendar-streak {
+  text-align: center;
+}
+
+.calendar-grid {
+  padding: 0.75rem;
+  border: 2px solid var(--color-tile-edge);
+  border-radius: var(--radius-modal);
+  background: var(--color-paper);
+}
+
+.calendar-weekdays,
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+}
+
+.calendar-weekday {
+  padding-bottom: 0.25rem;
+  color: var(--color-ink-soft);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--color-tile-face);
+  color: var(--color-ink);
+  font-family: var(--font-numbers);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-number {
+  position: relative;
+  z-index: 1;
+}
+
+.day.is-today {
+  border-color: var(--color-jade);
+  border-width: 3px;
+}
+
+.day[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--color-hint);
+}
+
+.day.is-future,
+.day.is-closed:not(.is-done) {
+  background: transparent;
+  color: var(--color-ink-soft);
+}
+
+.day.is-future {
+  cursor: default;
+}
+
+/* Sello sobre el número: el número sigue leyéndose encima. */
+.day-stamp {
+  position: absolute;
+  inset: 0.125rem;
+  display: grid;
+  place-items: center;
+  opacity: 0.85;
+  transform: rotate(-12deg);
+}
+
+.day-stamp svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 2.75rem;
+  max-height: 2.75rem;
+}
+
+.day.is-done .day-number {
+  padding: 0 0.25rem;
+  border-radius: 0.375rem;
+  background: rgb(247 241 227 / 85%);
+}
+
+/* Partida a medias: punto jade en la esquina. */
+.day.is-progress::after {
+  content: '';
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-jade);
+}
+
+/* El sello recién ganado cae, golpea y salpica (sustituye a la hoja de sprites; ADR-0009). */
+.day.is-stamping .day-stamp {
+  animation: stamp-drop 700ms cubic-bezier(0.22, 1.4, 0.36, 1) 250ms both;
+}
+
+.modal-art.is-stamp .modal-art-svg {
+  animation: stamp-drop 700ms cubic-bezier(0.22, 1.4, 0.36, 1) 200ms both;
+}
+
+@keyframes stamp-drop {
+  0% {
+    opacity: 0;
+    transform: rotate(-30deg) scale(2.4);
+  }
+
+  55% {
+    opacity: 1;
+    transform: rotate(-10deg) scale(0.92);
+  }
+
+  75% {
+    transform: rotate(-13deg) scale(1.06);
+  }
+
+  100% {
+    opacity: 0.85;
+    transform: rotate(-12deg) scale(1);
+  }
+}
+
+.calendar-footer {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  text-align: center;
+}
+
+.calendar-detail {
+  margin: 0;
+}
+
+.calendar-action:empty {
+  display: none;
+}
+
+/* Vitrina de trofeos (wireframe 2.8). */
+.trophies-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.trophies-summary,
+.trophies-detail,
+.trophies-rule,
+.achievements-summary {
+  margin: 0;
+  text-align: center;
+}
+
+.trophies-detail {
+  min-height: 3em;
+}
+
+.trophies-rule,
+.achievements-summary {
+  color: var(--color-ink-soft);
+  font-size: 1rem;
+}
+
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trophy-grid li {
+  display: flex;
+}
+
+.trophy-cell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.25rem;
+  border: 2px solid var(--color-tile-edge);
+  border-radius: var(--radius);
+  background: var(--color-tile-face);
+}
+
+.trophy-cell.is-current {
+  border-color: var(--color-jade);
+}
+
+.trophy-cell .trophy-art {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.trophy-month {
+  font-weight: 700;
+}
+
+/* Logros: insignia (marco CSS del metal + icono) y progreso. */
+.achievement-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievement {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.achievement:not(.is-done) {
+  background: rgb(247 241 227 / 80%);
+  box-shadow: none;
+}
+
+.achievement-text {
+  display: grid;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.achievement-title {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+
+.achievement-desc,
+.achievement-status {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 1rem;
+}
+
+.achievement.is-done .achievement-status {
+  color: var(--color-success);
+  font-weight: 700;
+}
+
+.progress-small {
+  height: 0.5rem;
+}
+
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 3px solid var(--metal-dark, var(--color-locked-dark));
+  border-radius: 50%;
+  background: var(--metal, var(--color-locked));
+  box-shadow:
+    inset 0 0 0 3px var(--metal-light, var(--color-tile-face)),
+    0 2px 0 rgb(0 0 0 / 15%);
+  color: var(--color-ink);
+}
+
+.badge svg {
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.badge[data-tier='gold'] {
+  --metal: var(--color-gold);
+  --metal-dark: var(--color-gold-dark);
+  --metal-light: var(--color-gold-light);
+}
+
+.badge[data-tier='silver'] {
+  --metal: var(--color-silver);
+  --metal-dark: var(--color-silver-dark);
+  --metal-light: var(--color-silver-light);
+}
+
+.badge[data-tier='bronze'] {
+  --metal: var(--color-bronze);
+  --metal-dark: var(--color-bronze-dark);
+  --metal-light: var(--color-bronze-light);
+}
+
+.badge[data-tier='none'] {
+  color: var(--color-ink-soft);
+}
+
+.badge-small {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-width: 2px;
+}
+
+.badge-small svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Ventanas de recompensa: sello, trofeo nuevo con brillo que barre (fx_shine) y cofre. */
+.modal-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 6.5rem;
+  height: 6.5rem;
+  margin: -0.5rem auto 0.5rem;
+  overflow: hidden;
+}
+
+.modal-art .modal-art-svg,
+.modal-art .trophy-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.modal-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.modal-art.is-trophy::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(242 183 5 / 35%), transparent 70%);
+  animation: trophy-glow 1.6s ease-in-out infinite alternate;
+}
+
+.modal-art.is-trophy .trophy-art {
+  position: relative;
+  animation: pop-in 400ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.modal-art.is-trophy::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 70%) 50%, transparent 60%);
+  transform: translateX(-120%);
+  animation: shine 1.4s ease-in-out 450ms 2;
+  pointer-events: none;
+}
+
+.modal-art.is-chest .modal-art-svg {
+  animation: pop-in 350ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes shine {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes trophy-glow {
+  from {
+    opacity: 0.6;
+    transform: scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+.modal-badges {
+  margin: 0 0 1.25rem;
+  text-align: left;
+}
+
+.modal-badges-heading {
+  margin: 0 0 0.5rem;
+  color: var(--color-jade);
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+.modal-badge-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.modal-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 700;
+  animation: pop-in 300ms ease-out both;
 }
 
 @keyframes fade-in {
@@ -1222,6 +1846,21 @@ button {
   /* La mano del tutorial se queda quieta señalando la primera ficha. */
   .coach-hand[data-kind] {
     animation: none !important;
+  }
+
+  /* El sello aparece ya puesto y el trofeo, sin brillo que barre (guía de estilo §6). */
+  .day.is-stamping .day-stamp,
+  .modal-art.is-stamp .modal-art-svg {
+    animation: none !important;
+  }
+
+  .modal-art.is-trophy::after,
+  .modal-art.is-trophy::before {
+    animation: none !important;
+  }
+
+  .modal-art.is-trophy::after {
+    display: none;
   }
 }
 

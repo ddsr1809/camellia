@@ -1,7 +1,20 @@
 import { createMemoryStorage } from '@mahjong/platform';
 import { describe, expect, it, vi } from 'vitest';
 import { GameSession } from '../game/session';
-import { type GameSummary, markTutorial, modeSummary, recordGame, unlockLevel } from './records';
+import { ACHIEVEMENT_REWARDS } from '@mahjong/content';
+import {
+  achievementValues,
+  COINS,
+  dailyStreaksOf,
+  type GameSummary,
+  markTutorial,
+  modeSummary,
+  monthProgress,
+  recordGame,
+  rewardsBetween,
+  unlockAchievements,
+  unlockLevel,
+} from './records';
 import {
   createSaveData,
   migrateLegacyProgress,
@@ -12,6 +25,7 @@ import {
 import { BACKUP_KEY, gameKey, LEGACY_KEY, openSaveStore, SAVE_KEY } from './saveStore';
 
 const NOW = '2026-12-16T10:00:00.000Z';
+const TODAY = '2026-12-16';
 
 /** `progress.normal.unlocked` de unos datos guardados en texto. */
 function unlockedIn(raw: string | null): number {
@@ -24,6 +38,7 @@ function win(level: number, stars: 1 | 2 | 3, score: number, timeMs: number): Ga
   return {
     mode: 'normal',
     level,
+    today: TODAY,
     outcome: 'won',
     timeMs,
     pairs: 15,
@@ -61,7 +76,7 @@ describe('SaveData', () => {
     expect(data).not.toBeNull();
     if (!data) return;
     expect(data.version).toBe(SAVE_VERSION);
-    expect(data.settings).toEqual({ sound: true, vibration: false, mode: 'normal' });
+    expect(data.settings).toMatchObject({ sound: true, vibration: false, mode: 'normal' });
     expect(data.tutorial).toEqual(['tap', 'helpers']);
     // Un nivel ganado desbloquea el siguiente aunque `unlocked` diga otra cosa.
     expect(data.progress.normal.unlocked).toBe(8);
@@ -91,6 +106,63 @@ describe('SaveData', () => {
     expect(parseSavedGame(saved, 'normal')).toBeNull();
     expect(parseSavedGame({ ...saved, times: ['a'] }, 'relaxed')).toBeNull();
     expect(parseSavedGame({ ...saved, seed: 'x' }, 'relaxed')).toBeNull();
+    // Un nivel no vale como reto diario ni al revés.
+    expect(parseSavedGame(saved, 'daily')).toBeNull();
+    const daily = new GameSession({ daily: TODAY }).snapshot();
+    expect(parseSavedGame(JSON.parse(JSON.stringify(daily)), 'daily')).toEqual(daily);
+    expect(parseSavedGame(daily, 'normal')).toBeNull();
+    expect(parseSavedGame({ ...daily, daily: '2026-02-30' }, 'daily')).toBeNull();
+  });
+
+  it('migra los datos v1 de la Fase 5 a v2 sin perder nada', () => {
+    const v1 = {
+      version: 1,
+      settings: { sound: false, vibration: true, mode: 'expert' },
+      tutorial: ['tap'],
+      progress: {
+        normal: { unlocked: 6, levels: { '5': { stars: 2, score: 9, timeMs: 1, wins: 1 } } },
+      },
+      stats: { pairs: 40, byMode: { normal: { games: 5, wins: 5 } } },
+    };
+    const data = parseSaveData(v1, NOW);
+    expect(data?.version).toBe(2);
+    expect(data?.settings).toEqual({
+      sound: false,
+      vibration: true,
+      mode: 'expert',
+      dailyReminder: false,
+      reminderOffered: false,
+    });
+    expect(data?.progress.normal.unlocked).toBe(6);
+    expect(data?.stats.pairs).toBe(40);
+    expect(data?.stats.daily).toEqual(createSaveData(NOW).stats.daily);
+    expect(data?.daily).toEqual({});
+    expect(data?.trophies).toEqual({});
+    expect(data?.achievements).toEqual({});
+    expect(data?.wallet).toEqual({ coins: 0, earned: 0, comboBonusOn: null });
+  });
+
+  it('sanea el reto diario, los trofeos, los logros y las monedas', () => {
+    const days: Record<string, unknown> = { roto: {}, '2026-12-40': { stars: 3 } };
+    for (let d = 1; d <= 12; d++) {
+      days[`2026-11-${String(d).padStart(2, '0')}`] = { stars: 2, score: 5, completedOn: 'x' };
+    }
+    const data = parseSaveData(
+      {
+        version: 2,
+        daily: days,
+        trophies: { '2026-10': 'gold', '2026-13': 'gold', '2026-09': 'platino' },
+        achievements: { first_pair: TODAY, 'MAL ID': TODAY, pairs_100: 'ayer' },
+        wallet: { coins: 120, earned: 3, comboBonusOn: 'nunca' },
+      },
+      NOW,
+    );
+    expect(Object.keys(data?.daily ?? {})).toHaveLength(12);
+    expect(data?.daily['2026-11-01']).toMatchObject({ wins: 1, completedOn: '2026-11-01' });
+    // Los trofeos guardados se conservan y se completan con los días (12 en noviembre: bronce).
+    expect(data?.trophies).toEqual({ '2026-10': 'gold', '2026-11': 'bronze' });
+    expect(data?.achievements).toEqual({ first_pair: TODAY });
+    expect(data?.wallet).toEqual({ coins: 120, earned: 120, comboBonusOn: null });
   });
 });
 
@@ -126,6 +198,7 @@ describe('progreso y estadísticas', () => {
     const base: GameSummary = {
       mode: 'expert',
       level: won.level,
+      today: TODAY,
       outcome: 'abandoned',
       timeMs: won.timeMs,
       pairs: won.pairs,
@@ -142,6 +215,27 @@ describe('progreso y estadísticas', () => {
     expect(data.progress.expert.unlocked).toBe(1);
   });
 
+  it('paga monedas por niveles nuevos, estrellas nuevas y el primer Combo Master del día', () => {
+    let data = createSaveData(NOW);
+    const first = { ...win(1, 2, 1000, 50_000), bestCombo: 1 };
+    data = recordGame(data, first);
+    const levelCoins = COINS.levelBase + 2 * COINS.perStar;
+    // Primer par: también el logro `first_pair` y el primer deslizamiento.
+    const achievementCoins = ACHIEVEMENT_REWARDS.bronze * 2;
+    expect(data.wallet.coins).toBe(levelCoins + achievementCoins);
+    const before = data.wallet.coins;
+    data = recordGame(data, { ...first, result: { stars: 3, score: 1100 } });
+    expect(data.wallet.coins - before).toBe(COINS.perStar);
+    const beforeMaster = data.wallet.coins;
+    data = recordGame(data, { ...first, bestCombo: 5 });
+    data = recordGame(data, { ...first, bestCombo: 5 });
+    expect(data.wallet.coins - beforeMaster).toBe(
+      COINS.comboMasterOfDay + ACHIEVEMENT_REWARDS.bronze,
+    );
+    expect(data.wallet.comboBonusOn).toBe(TODAY);
+    expect(data.wallet.earned).toBe(data.wallet.coins);
+  });
+
   it('desbloquea sin ganar y recuerda el tutorial', () => {
     let data = createSaveData(NOW);
     data = unlockLevel(data, 'relaxed', 4);
@@ -153,13 +247,94 @@ describe('progreso y estadísticas', () => {
   });
 });
 
+describe('reto diario, trofeos y logros', () => {
+  const daily = (date: string, today = date, stars: 1 | 2 | 3 = 3): GameSummary => ({
+    ...win(0, stars, 2000, 200_000),
+    level: 0,
+    daily: date,
+    today,
+    bestCombo: 2,
+  });
+
+  it('sella el día, paga una vez y no cuenta como nivel del modo', () => {
+    const before = createSaveData(NOW);
+    const after = recordGame(before, daily(TODAY));
+    expect(after.daily[TODAY]).toEqual({
+      stars: 3,
+      score: 2000,
+      timeMs: 200_000,
+      wins: 1,
+      completedOn: TODAY,
+    });
+    expect(after.stats.daily).toMatchObject({ games: 1, wins: 1, bestScore: 2000 });
+    expect(after.stats.byMode.normal.games).toBe(0);
+    expect(after.progress.normal.unlocked).toBe(1);
+    const rewards = rewardsBetween(before, after);
+    expect(rewards.stamp).toBe(TODAY);
+    expect(rewards.coins).toBe(after.wallet.coins);
+    expect(rewards.achievements.map((a) => a.id)).toContain('first_daily');
+
+    // Repetirlo mejora el récord pero no vuelve a pagar ni a sellar.
+    const again = recordGame(after, { ...daily(TODAY), result: { stars: 3, score: 2500 } });
+    expect(again.daily[TODAY]).toMatchObject({ score: 2500, wins: 2 });
+    expect(rewardsBetween(after, again)).toMatchObject({ coins: 0, stamp: null, trophy: null });
+  });
+
+  it('sube el trofeo del mes a bronce, plata y oro', () => {
+    let data = createSaveData(NOW);
+    const earned: string[] = [];
+    for (let d = 1; d <= 31; d++) {
+      const date = `2026-12-${String(d).padStart(2, '0')}`;
+      const last = data;
+      data = recordGame(data, daily(date, TODAY));
+      const trophy = rewardsBetween(last, data).trophy;
+      if (trophy) earned.push(`${d}:${trophy.tier}`);
+    }
+    expect(earned).toEqual(['10:bronze', '20:silver', '31:gold']);
+    expect(data.trophies).toEqual({ '2026-12': 'gold' });
+    expect(monthProgress(data, '2026-12')).toMatchObject({
+      completed: 31,
+      days: 31,
+      tier: 'gold',
+      next: null,
+    });
+    expect(data.achievements.first_gold_trophy).toBe(TODAY);
+  });
+
+  it('la racha solo cuenta los retos completados el mismo día', () => {
+    let data = createSaveData(NOW);
+    data = recordGame(data, daily('2026-12-14'));
+    data = recordGame(data, daily('2026-12-15'));
+    data = recordGame(data, daily('2026-12-13', TODAY)); // día pasado jugado hoy: no alarga
+    expect(dailyStreaksOf(data, TODAY)).toEqual({ current: 2, best: 2 });
+    data = recordGame(data, daily(TODAY));
+    expect(dailyStreaksOf(data, TODAY)).toEqual({ current: 3, best: 3 });
+    expect(data.achievements.streak_3).toBe(TODAY);
+    expect(achievementValues(data, TODAY).dailies).toBe(4);
+  });
+
+  it('desbloquea logros con lo que ya había (datos de antes de la Fase 6)', () => {
+    let data = createSaveData(NOW);
+    for (let level = 1; level <= 10; level++) data = recordGame(data, win(level, 3, 900, 9_000));
+    const v1 = { ...data, achievements: {}, wallet: createSaveData(NOW).wallet };
+    const unlocked = unlockAchievements(v1, TODAY);
+    expect(Object.keys(unlocked.achievements)).toEqual(
+      expect.arrayContaining(['first_pair', 'pairs_100', 'levels_10', 'first_combo_master']),
+    );
+    expect(unlockAchievements(unlocked, TODAY)).toBe(unlocked);
+    expect(unlocked.wallet.coins).toBeGreaterThan(0);
+  });
+});
+
 describe('almacén del guardado', () => {
   it('la primera vez crea los datos y lo indica', async () => {
     const storage = createMemoryStorage();
     const store = await openSaveStore(storage, clock);
     expect(store.firstRun).toBe(true);
     await store.flush();
-    expect(JSON.parse((await storage.get(SAVE_KEY)) ?? '{}')).toMatchObject({ version: 1 });
+    expect(JSON.parse((await storage.get(SAVE_KEY)) ?? '{}')).toMatchObject({
+      version: SAVE_VERSION,
+    });
   });
 
   it('migra la clave del prototipo y la borra', async () => {
@@ -211,5 +386,26 @@ describe('almacén del guardado', () => {
     await reopened.flush();
     expect(await storage.get(gameKey('expert'))).toBeNull();
     expect(reopened.savedLevels()).toEqual({});
+  });
+
+  it('guarda el reto diario a medias aparte del modo Normal', async () => {
+    const storage = createMemoryStorage();
+    const store = await openSaveStore(storage, clock);
+    const daily = new GameSession({ daily: TODAY });
+    const level = new GameSession(3, 'normal');
+    for (const s of [daily, level]) {
+      const [move] = s.level.solution;
+      if (move) s.apply(move);
+      await store.saveGame(s.snapshot());
+    }
+    const reopened = await openSaveStore(storage, clock);
+    expect(reopened.savedDaily()).toBe(TODAY);
+    expect(reopened.savedLevels()).toEqual({ normal: 3 });
+    const saved = await reopened.loadGame('daily');
+    const restored = saved ? GameSession.restore(saved) : null;
+    expect(restored?.daily).toBe(TODAY);
+    expect(restored?.slot).toBe('daily');
+    expect(restored?.mode).toBe('normal');
+    expect(restored?.actions).toHaveLength(1);
   });
 });

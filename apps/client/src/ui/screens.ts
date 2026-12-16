@@ -1,5 +1,9 @@
 import backIcon from '../../../../art-source/ui/ui_icon_back.svg?raw';
+import calendarIcon from '../../../../art-source/ui/ui_icon_calendar.svg?raw';
 import checkIcon from '../../../../art-source/ui/ui_icon_check.svg?raw';
+import coinIcon from '../../../../art-source/ui/ui_icon_coin.svg?raw';
+import medalIcon from '../../../../art-source/ui/ui_icon_medal.svg?raw';
+import trophyIcon from '../../../../art-source/ui/ui_icon_trophy.svg?raw';
 import levelsIcon from '../../../../art-source/ui/ui_icon_levels.svg?raw';
 import lockIcon from '../../../../art-source/ui/ui_icon_lock.svg?raw';
 import nextIcon from '../../../../art-source/ui/ui_icon_next.svg?raw';
@@ -8,21 +12,24 @@ import settingsIcon from '../../../../art-source/ui/ui_icon_settings.svg?raw';
 import statsIcon from '../../../../art-source/ui/ui_icon_stats.svg?raw';
 import starEmpty from '../../../../art-source/ui/ui_star_empty.svg?raw';
 import starFull from '../../../../art-source/ui/ui_star_full.svg?raw';
+import calendarBackground from '../../../../art-source/backgrounds/bg_calendar_tea.svg?url';
 import menuBackground from '../../../../art-source/backgrounds/bg_menu_garden.svg?url';
-import type { Translate } from '@mahjong/content';
+import type { MedalTier, Translate } from '@mahjong/content';
 import { GAME_MODES, type GameMode } from '@mahjong/core';
 import { el } from './dom';
+import { stampArt } from './metaArt';
 
 /**
- * Pantallas de menú (wireframes 2.2, selector de niveles y estadísticas): HTML a pantalla completa
- * sobre el tablero. Solo dibujan lo que les pasa el controlador (`main.ts`) y avisan de los toques;
+ * Pantallas de menú (wireframes 2.2, 2.7 y 2.8: menú, selector de niveles, estadísticas,
+ * calendario del reto diario, vitrina de trofeos y logros): HTML a pantalla completa sobre el
+ * tablero. Solo dibujan lo que les pasa el controlador (`main.ts`) y avisan de los toques;
  * no leen ni escriben el guardado.
  *
  * Los componentes (botones, paneles, pestañas, interruptores, barras) son CSS en `ui.css`, no
  * imágenes 9-slice: escalan con el texto del sistema y toman la paleta (ADR-0008).
  */
 
-export type ScreenName = 'menu' | 'levels' | 'stats';
+export type ScreenName = 'menu' | 'levels' | 'stats' | 'calendar' | 'trophies' | 'achievements';
 
 /** Sonidos de interfaz que piden las pantallas. */
 export type UiSound = 'click' | 'page';
@@ -36,11 +43,123 @@ export interface MenuModel {
     readonly total: number;
     readonly stars: number;
   };
+  /** Monedas: cantidad ya formateada y texto para lectores de pantalla. */
+  readonly coins: { readonly value: string; readonly label: string };
+  readonly daily: DailyCardModel;
   readonly onPlay: () => void;
   readonly onMode: (mode: GameMode) => void;
   readonly onLevels: () => void;
   readonly onStats: () => void;
+  readonly onTrophies: () => void;
+  readonly onAchievements: () => void;
   readonly onSettings: () => void;
+}
+
+/** Tarjeta "Reto de hoy" del menú (wireframe 2.2). */
+export interface DailyCardModel {
+  /** Fecha de hoy ("16 dic"). */
+  readonly date: string;
+  readonly status: 'new' | 'progress' | 'done';
+  /** Racha ("Racha de 3 días"). */
+  readonly streak: string;
+  /** Texto del botón (jugar, continuar o ver el calendario). */
+  readonly action: string;
+  readonly onAction: () => void;
+  readonly onCalendar: () => void;
+}
+
+/** Una casilla del calendario. */
+export interface CalendarDay {
+  readonly date: string;
+  readonly day: number;
+  /** Hoy, día pasado del mes en curso, futuro o de un mes cerrado (GDD §8.1). */
+  readonly availability: 'today' | 'open' | 'future' | 'closed';
+  /** Tiene sello (reto completado). */
+  readonly done: boolean;
+  readonly inProgress: boolean;
+  /** Texto para lectores de pantalla. */
+  readonly label: string;
+}
+
+export interface CalendarModel {
+  /** Mes que se ve ("diciembre de 2026"). */
+  readonly month: string;
+  readonly canPrev: boolean;
+  readonly canNext: boolean;
+  readonly onMonth: (delta: number) => void;
+  readonly trophy: {
+    readonly art: string;
+    readonly tier: MedalTier | null;
+    /** Objeto y metal ("Pino nevado de plata"). */
+    readonly title: string;
+    readonly completed: number;
+    readonly days: number;
+    readonly progress: string;
+    /** Lo que falta para el siguiente metal. */
+    readonly next: string;
+  };
+  readonly streak: string;
+  /** Iniciales de los días de la semana, en el orden en que se muestran. */
+  readonly weekdays: readonly string[];
+  /** Huecos antes del día 1. */
+  readonly offset: number;
+  readonly days: readonly CalendarDay[];
+  /** Día elegido al abrir. */
+  readonly selected: string | null;
+  /** Día que acaba de recibir su sello: se anima. */
+  readonly stamp: string | null;
+  /** Texto y acción del día elegido. */
+  readonly detail: (date: string) => {
+    readonly text: string;
+    readonly action?: {
+      readonly label: string;
+      /** `reward` para jugar (dorado); `secondary` para repetir un día ya sellado. */
+      readonly kind: 'reward' | 'secondary';
+      readonly onClick: () => void;
+    };
+  };
+  readonly onBack: () => void;
+}
+
+/** Un mes de la vitrina de trofeos (wireframe 2.8). */
+export interface TrophyCell {
+  /** Mes abreviado ("dic"). */
+  readonly label: string;
+  readonly art: string;
+  readonly tier: MedalTier | null;
+  readonly current: boolean;
+  readonly aria: string;
+  /** Lo que se cuenta al tocarlo. */
+  readonly detail: string;
+}
+
+export interface TrophiesModel {
+  readonly year: string;
+  readonly canPrev: boolean;
+  readonly canNext: boolean;
+  readonly onYear: (delta: number) => void;
+  readonly summary: string;
+  readonly rule: string;
+  readonly months: readonly TrophyCell[];
+  readonly onBack: () => void;
+}
+
+export interface AchievementItem {
+  readonly title: string;
+  readonly description: string;
+  readonly tier: MedalTier;
+  readonly art: string;
+  readonly done: boolean;
+  /** Fecha en que se consiguió o progreso ("37 de 100"). */
+  readonly status: string;
+  /** 0–1. */
+  readonly progress: number;
+}
+
+export interface AchievementsModel {
+  readonly summary: string;
+  readonly items: readonly AchievementItem[];
+  readonly onBack: () => void;
 }
 
 /** Estado de una casilla del selector de niveles. */
@@ -80,6 +199,9 @@ export interface Screens {
   showMenu(model: MenuModel): void;
   showLevels(model: LevelsModel): void;
   showStats(model: StatsModel): void;
+  showCalendar(model: CalendarModel): void;
+  showTrophies(model: TrophiesModel): void;
+  showAchievements(model: AchievementsModel): void;
   hide(): void;
   current(): ScreenName | null;
 }
@@ -101,6 +223,7 @@ export function createScreens(
   const layer = el('div', 'screen');
   layer.hidden = true;
   layer.style.setProperty('--menu-bg', `url("${menuBackground}")`);
+  layer.style.setProperty('--calendar-bg', `url("${calendarBackground}")`);
   root.append(layer);
   let current: ScreenName | null = null;
 
@@ -153,15 +276,278 @@ export function createScreens(
     return bar;
   };
 
+  /** Tarjeta del reto de hoy (wireframe 2.2): se ve primero; con insignia si está pendiente. */
+  const dailyCard = (daily: DailyCardModel): HTMLElement => {
+    const card = el('section', `panel daily-card is-${daily.status}`);
+    card.setAttribute('aria-labelledby', 'daily-card-title');
+    const head = el('div', 'daily-head');
+    const mark = el('span', daily.status === 'done' ? 'daily-mark is-stamp' : 'daily-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML = daily.status === 'done' ? stampArt : calendarIcon;
+    const text = el('div', 'daily-text');
+    const title = el('h2', 'daily-title', t('menu.daily'));
+    title.id = 'daily-card-title';
+    if (daily.status === 'new') title.append(' ', el('span', 'pill', t('menu.dailyNew')));
+    text.append(title, el('p', 'daily-date', `${daily.date} · ${daily.streak}`));
+    const calendar = iconButton(t('menu.calendar'), calendarIcon, () => {
+      sound('click');
+      daily.onCalendar();
+    });
+    head.append(mark, text, calendar);
+    const action = el(
+      'button',
+      daily.status === 'done' ? 'btn btn-secondary' : 'btn btn-reward btn-large',
+      daily.action,
+    );
+    action.type = 'button';
+    if (daily.status !== 'done') action.dataset.autofocus = '';
+    action.addEventListener('click', () => {
+      sound('click');
+      daily.onAction();
+    });
+    card.append(head, action);
+    return card;
+  };
+
+  /** Barra "‹ título ›" para cambiar de mes o de año. */
+  const stepper = (
+    label: string,
+    prev: { readonly label: string; readonly enabled: boolean },
+    next: { readonly label: string; readonly enabled: boolean },
+    onStep: (delta: number) => void,
+  ): HTMLElement => {
+    const bar = el('div', 'pager');
+    const before = iconButton(prev.label, backIcon, () => {
+      sound('page');
+      onStep(-1);
+    });
+    before.disabled = !prev.enabled;
+    const after = iconButton(next.label, nextIcon, () => {
+      sound('page');
+      onStep(1);
+    });
+    after.disabled = !next.enabled;
+    const title = el('h2', 'pager-label', label);
+    title.setAttribute('aria-live', 'polite');
+    bar.append(before, title, after);
+    return bar;
+  };
+
   return {
+    showCalendar(model) {
+      const page = el('div', 'calendar');
+      const body = el('div', 'screen-scroll');
+
+      const monthBar = stepper(
+        model.month,
+        { label: t('calendar.prevMonth'), enabled: model.canPrev },
+        { label: t('calendar.nextMonth'), enabled: model.canNext },
+        model.onMonth,
+      );
+
+      // Trofeo del mes y progreso hacia el siguiente metal (wireframe 2.7).
+      const { trophy } = model;
+      const goal = el('section', 'panel calendar-trophy');
+      const art = el('span', 'trophy-art');
+      art.dataset.tier = trophy.tier ?? 'none';
+      art.setAttribute('aria-hidden', 'true');
+      art.innerHTML = trophy.art;
+      const info = el('div', 'calendar-trophy-info');
+      const bar = el('div', 'progress');
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', String(trophy.days));
+      bar.setAttribute('aria-valuenow', String(trophy.completed));
+      bar.setAttribute('aria-label', trophy.progress);
+      const fill = el('span', 'progress-fill');
+      fill.style.setProperty('--progress', String(trophy.completed / Math.max(1, trophy.days)));
+      bar.append(fill);
+      info.append(
+        el('p', 'calendar-trophy-title', trophy.title),
+        bar,
+        el('p', 'calendar-trophy-text', `${trophy.progress} · ${trophy.next}`),
+      );
+      goal.append(art, info);
+
+      // Cuadrícula del mes.
+      // Cada día lleva su fecha completa en `aria-label`: las iniciales son solo visuales.
+      const grid = el('div', 'calendar-grid');
+      const head = el('div', 'calendar-weekdays');
+      head.setAttribute('aria-hidden', 'true');
+      for (const name of model.weekdays) head.append(el('span', 'calendar-weekday', name));
+      const daysBox = el('div', 'calendar-days');
+      daysBox.setAttribute('role', 'group');
+      daysBox.setAttribute('aria-label', model.month);
+      const footerText = el('p', 'calendar-detail');
+      footerText.setAttribute('aria-live', 'polite');
+      const footerAction = el('div', 'calendar-action');
+      const buttons = new Map<string, HTMLButtonElement>();
+
+      const select = (date: string, focus: boolean): void => {
+        for (const [d, button] of buttons) {
+          button.setAttribute('aria-pressed', String(d === date));
+          button.tabIndex = d === date ? 0 : -1;
+        }
+        if (focus) buttons.get(date)?.focus();
+        const detail = model.detail(date);
+        footerText.textContent = detail.text;
+        footerAction.replaceChildren();
+        const action = detail.action;
+        if (action) {
+          const button = el('button', `btn btn-${action.kind} btn-large`, action.label);
+          button.type = 'button';
+          button.addEventListener('click', () => {
+            sound('click');
+            action.onClick();
+          });
+          footerAction.append(button);
+        }
+      };
+
+      for (let i = 0; i < model.offset; i++) {
+        const blank = el('span', 'calendar-blank');
+        blank.setAttribute('aria-hidden', 'true');
+        daysBox.append(blank);
+      }
+      model.days.forEach((day, index) => {
+        const classes = ['day', `is-${day.availability}`];
+        if (day.done) classes.push('is-done');
+        if (day.inProgress) classes.push('is-progress');
+        if (day.date === model.stamp) classes.push('is-stamping');
+        const button = el('button', classes.join(' '));
+        button.type = 'button';
+        button.setAttribute('aria-label', day.label);
+        button.disabled = day.availability === 'future';
+        button.append(el('span', 'day-number', String(day.day)));
+        if (day.done) {
+          const stamp = el('span', 'day-stamp');
+          stamp.setAttribute('aria-hidden', 'true');
+          stamp.innerHTML = stampArt;
+          button.append(stamp);
+        }
+        button.addEventListener('click', () => {
+          sound('click');
+          select(day.date, false);
+        });
+        // Flechas para moverse por los días (los días futuros se saltan).
+        button.addEventListener('keydown', (event) => {
+          const step: Record<string, number> = {
+            ArrowLeft: -1,
+            ArrowRight: 1,
+            ArrowUp: -7,
+            ArrowDown: 7,
+          };
+          const delta = step[event.key];
+          if (delta === undefined) return;
+          event.preventDefault();
+          const target = model.days[index + delta];
+          if (target && target.availability !== 'future') select(target.date, true);
+        });
+        buttons.set(day.date, button);
+        daysBox.append(button);
+      });
+      grid.append(head, daysBox);
+
+      const footer = el('section', 'panel calendar-footer');
+      footer.append(footerText, footerAction);
+
+      body.append(goal, grid, el('p', 'calendar-streak', model.streak), footer);
+      page.append(header(t('calendar.title'), model.onBack), monthBar, body);
+      show('calendar', page);
+      const first = model.selected ?? model.days.find((d) => d.availability !== 'future')?.date;
+      if (first) select(first, false);
+      else footerText.textContent = model.detail(model.days[0]?.date ?? '').text;
+    },
+
+    showTrophies(model) {
+      const page = el('div', 'trophies');
+      const body = el('div', 'screen-scroll');
+      const yearBar = stepper(
+        model.year,
+        { label: t('trophies.prevYear'), enabled: model.canPrev },
+        { label: t('trophies.nextYear'), enabled: model.canNext },
+        model.onYear,
+      );
+      const detail = el('p', 'trophies-detail', t('trophies.hint'));
+      detail.setAttribute('aria-live', 'polite');
+      const grid = el('ol', 'trophy-grid');
+      for (const month of model.months) {
+        const item = el('li', '');
+        const classes = ['trophy-cell'];
+        if (month.current) classes.push('is-current');
+        const button = el('button', classes.join(' '));
+        button.type = 'button';
+        button.setAttribute('aria-label', month.aria);
+        const art = el('span', 'trophy-art');
+        art.dataset.tier = month.tier ?? 'none';
+        art.setAttribute('aria-hidden', 'true');
+        art.innerHTML = month.art;
+        button.append(art, el('span', 'trophy-month', month.label));
+        button.addEventListener('click', () => {
+          sound('click');
+          detail.textContent = month.detail;
+        });
+        item.append(button);
+        grid.append(item);
+      }
+      const panel = el('section', 'panel trophies-panel');
+      panel.append(el('p', 'trophies-summary', model.summary), grid, detail);
+      body.append(panel, el('p', 'trophies-rule', model.rule));
+      page.append(header(t('trophies.title'), model.onBack), yearBar, body);
+      show('trophies', page);
+    },
+
+    showAchievements(model) {
+      const page = el('div', 'achievements');
+      const body = el('ol', 'screen-scroll achievement-list');
+      for (const item of model.items) {
+        const row = el('li', `panel achievement${item.done ? ' is-done' : ''}`);
+        const badge = el('span', 'badge');
+        badge.dataset.tier = item.done ? item.tier : 'none';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.innerHTML = item.art;
+        const text = el('div', 'achievement-text');
+        text.append(
+          el('h2', 'achievement-title', item.title),
+          el('p', 'achievement-desc', item.description),
+        );
+        if (!item.done) {
+          const bar = el('div', 'progress progress-small');
+          bar.setAttribute('aria-hidden', 'true');
+          const fill = el('span', 'progress-fill');
+          fill.style.setProperty('--progress', String(item.progress));
+          bar.append(fill);
+          text.append(bar);
+        }
+        text.append(el('p', 'achievement-status', item.status));
+        row.append(badge, text);
+        body.append(row);
+      }
+      page.append(
+        header(t('achievements.title'), model.onBack),
+        el('p', 'achievements-summary', model.summary),
+        body,
+      );
+      show('achievements', page);
+    },
+
     showMenu(model) {
       const page = el('div', 'menu');
       const top = el('div', 'menu-top');
+      const coins = el('p', 'coins');
+      coins.setAttribute('aria-label', model.coins.label);
+      const coinBox = el('span', 'coins-icon');
+      coinBox.setAttribute('aria-hidden', 'true');
+      coinBox.innerHTML = coinIcon;
+      const coinValue = el('span', 'coins-value', model.coins.value);
+      coinValue.setAttribute('aria-hidden', 'true');
+      coins.append(coinBox, coinValue);
       top.append(
         iconButton(t('menu.settings'), settingsIcon, () => {
           sound('click');
           model.onSettings();
         }),
+        coins,
       );
 
       const brand = el('div', 'menu-brand');
@@ -173,7 +559,7 @@ export function createScreens(
       const card = el('section', 'panel menu-card');
       const play = el('button', 'btn btn-primary btn-large');
       play.type = 'button';
-      play.dataset.autofocus = '';
+      if (model.daily.status === 'done') play.dataset.autofocus = '';
       const playIconBox = el('span', 'btn-icon');
       playIconBox.innerHTML = playIcon;
       play.append(playIconBox, el('span', '', model.playLabel));
@@ -211,13 +597,21 @@ export function createScreens(
           sound('click');
           model.onLevels();
         }),
+        tileButton(t('menu.trophies'), trophyIcon, () => {
+          sound('click');
+          model.onTrophies();
+        }),
+        tileButton(t('menu.achievements'), medalIcon, () => {
+          sound('click');
+          model.onAchievements();
+        }),
         tileButton(t('menu.stats'), statsIcon, () => {
           sound('click');
           model.onStats();
         }),
       );
 
-      page.append(top, brand, card, links);
+      page.append(top, brand, dailyCard(model.daily), card, links);
       show('menu', page);
     },
 

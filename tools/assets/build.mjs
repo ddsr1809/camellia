@@ -2,7 +2,7 @@
 // pnpm assets:build — exporta art-source/ a apps/client/public/assets/ (plan maestro §6.10).
 //
 // Versión 1 (Fase 1):
-//   - SVG de tiles/ y ui/       → PNG @2x y @3x            (sharp)
+//   - SVG de tiles/, ui/ y meta/ → PNG @2x y @3x            (sharp)
 //   - PNG/JPG de backgrounds/ y postcards/ → WebP @2x y @3x (sharp)
 //   - WAV/FLAC/AIFF de audio/   → M4A/AAC normalizado      (ffmpeg del sistema)
 // Pendiente: empaquetar atlas (Fase 7, cuando haya sprites finales; los efectos de la Fase 4 se
@@ -39,6 +39,7 @@ const jobs = [];
 for (const [from, to] of [
   ['tiles', 'tiles'],
   ['ui', 'ui'],
+  ['meta', 'meta'], // trofeos, insignias, sello y cofre (Fase 6)
 ]) {
   for (const file of walk(src(from)).filter((f) => extOf(f) === 'svg')) {
     for (const d of DENSITIES) {

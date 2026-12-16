@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+  <!-- Moneda del juego, "hoja de té" (GDD §7.1): disco dorado con una hoja jade. -->
+  <circle cx="12" cy="12" r="10" fill="#D4A33B" stroke="#8A6418" stroke-width="1.75"/>
+  <circle cx="12" cy="12" r="7.25" fill="none" stroke="#F3D58E" stroke-width="1.25"/>
+  <path d="M7.25 16.25c0-5.5 3.75-9 9.5-9.25.25 5.75-3.5 9.5-9 9.5z" fill="#2A7464" stroke="#1D5246" stroke-width="1.25" stroke-linejoin="round"/>
+  <path d="M8 16 14.25 9.75" fill="none" stroke="#9FD3C3" stroke-width="1.25" stroke-linecap="round"/>
+</svg>

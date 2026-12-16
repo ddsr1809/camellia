@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <!-- Cofre de recompensa cerrado (plan §6.6): madera clara con cantoneras doradas. -->
+  <path d="M10 30h44v22a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#C89B6D" stroke="#6E4A2A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M10 41h44" stroke="#8A6340" stroke-width="2"/>
+  <path d="M17 30v25M47 30v25" stroke="#D4A33B" stroke-width="4"/>
+  <path d="M17 30v25M47 30v25" stroke="#8A6418" stroke-width="4" stroke-opacity="0.25" stroke-dasharray="1 5"/>
+  <path d="M13 33h6" stroke="#E2C29E" stroke-width="2" stroke-linecap="round"/>
+  <path d="M10 30v-6c0-7 6-12 13-12h18c7 0 13 5 13 12v6z" fill="#B78558" stroke="#6E4A2A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M17 13.5V30M47 13.5V30" stroke="#D4A33B" stroke-width="4"/>
+  <path d="M15 22c.5-3 2.5-5.5 5.5-6.5" stroke="#E2C29E" stroke-width="2" stroke-linecap="round"/>
+  <rect x="27" y="25" width="10" height="11" rx="2" fill="#D4A33B" stroke="#8A6418" stroke-width="2"/>
+  <path d="M32 29v3" stroke="#8A6418" stroke-width="2" stroke-linecap="round"/>
+</svg>

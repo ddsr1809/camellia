@@ -28,6 +28,7 @@ Reglas del paquete (las hace cumplir ESLint y su `tsconfig.json`):
 | `modes.ts` | Modos Relajado, Normal y Experto: `MODE_RULES` (ayudas, combo, tiempo, estrellas) |
 | `scoring.ts` | Puntos por par, combos, tiempo objetivo y límite, bono de tiempo y estrellas (`scorePair`, `finalScore`, `timeLeftMs`) |
 | `shuffle.ts` | `shuffleBoard`: barajar sin dejar el tablero bloqueado (determinista) |
+| `daily.ts` | Reto diario (`dailyPlan` por fecha local, días jugables), trofeos del mes, rachas y fechas `AAAA-MM-DD` |
 
 ## Uso rápido
 

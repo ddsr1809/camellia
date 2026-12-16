@@ -6,6 +6,43 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ## [Sin publicar]
 
 ### Añadido
+- **Fase 6 — Reto diario, trofeos y metajuego** (ADR-0009):
+  - `@mahjong/core`: `dailyPlan(fecha)` con la semilla `hash("daily-AAAA-MM-DD")` de la fecha local,
+    banda media y ritmo semanal (lunes más corto, fin de semana con 10 filas), `DAILY_VERSION`;
+    días jugables (hoy y los pasados del mes en curso), trofeos del mes (bronce 10 días, plata 20,
+    oro todos), rachas (solo retos completados el mismo día) y utilidades de fechas.
+  - `@mahjong/content`: 12 trofeos mensuales y 26 logros como datos, con premios de 50/100/200.
+  - Tarjeta "Reto de hoy" en el menú (fecha, racha, insignia "Nuevo", jugar/continuar o ver el
+    calendario), monedas en la barra superior y accesos a Trofeos y Logros.
+  - Calendario del reto: trofeo del mes y lo que falta para el siguiente metal, sellos, hoy
+    resaltado, días futuros bloqueados y meses cerrados, partida a medias, racha y mejor racha,
+    navegación entre meses y botón para jugar, continuar o repetir cada día.
+  - Victoria del reto con el sello animado, monedas y logros nuevos → calendario con el sello
+    cayendo en su día → "¡Nuevo trofeo!" con brillo → oferta del recordatorio la primera vez.
+  - Vitrina de trofeos por año (metal o silueta gris; al tocar, los días completados) y pantalla de
+    logros con su progreso.
+  - Monedas ("hojas de té"): niveles nuevos y estrellas nuevas, reto diario, primer Combo Master
+    del día y logros. Se gastan desde la Fase 9.
+  - Recordatorio diario opcional (notificación local a las 10:00, desactivado por defecto), en
+    Ajustes donde la plataforma tiene notificaciones locales.
+  - Estadísticas del reto diario (completados, racha actual y mejor, días del mes, mejor tiempo y
+    puntuación), trofeos, logros y monedas ganadas.
+  - Guardado `SaveData` v2 (reto diario, trofeos, logros, monedas y ajustes del recordatorio) con
+    migración desde v1; reto a medias en su propia clave `game.daily`; los logros que ya se
+    cumplían se dan al abrir el juego.
+  - Assets: 12 trofeos SVG teñidos por CSS, 10 iconos de insignias con marco CSS, sello del reto,
+    cofre de recompensa, fondo `bg_calendar_tea`, iconos de calendario, trofeo, logro, campana y
+    moneda; colores de los metales en la paleta; sonidos del sello, recompensa, trofeo y logro;
+    `pnpm assets:build` exporta `art-source/meta/`.
+  - Eventos `daily_start`, `daily_resume`, `daily_complete`, `daily_quit`, `trophy_earned`,
+    `achievement_unlocked`, `coins_earned` y `notification_optin`.
+
+### Cambiado (Fase 6)
+- El aviso breve (toast) se ve también sobre los menús.
+- La victoria muestra las monedas ganadas y los logros nuevos; la pausa y el bloqueo del reto no
+  ofrecen "Otro tablero".
+
+### Añadido (Fase 5)
 - **Fase 5 — Progresión, modos y guardado**:
   - `@mahjong/core`: curva de niveles `levelPlan(modo, nivel)` con semillas por modo, crecimiento
     dentro de cada banda y dientes de sierra (respiro cada 5 niveles, nivel largo cada 10);
@@ -32,7 +69,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
   - Eventos `screen_view`, `level_resume` y `level_fail`; `tutorial_step` con `status`.
   - ADR 0008.
 
-### Cambiado
+### Cambiado (Fase 5)
 - Cada modo tiene su propio progreso y sus propios tableros: los niveles ya no coinciden con los
   del prototipo (el nivel alcanzado se conserva en Normal).
 - Los consejos en ventana de los niveles 1–3 pasan a ser el tutorial interactivo.
