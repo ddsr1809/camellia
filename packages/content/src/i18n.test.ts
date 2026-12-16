@@ -27,4 +27,21 @@ describe('i18n', () => {
     const t = createTranslator('es');
     expect(t('hud.level', { level: 3 })).toBe('Nivel 3');
   });
+
+  it('elige la forma plural según el idioma (ICU)', () => {
+    const es = createTranslator('es');
+    expect(es('stats.levelsCompleted', { count: 1 })).toBe('1 nivel');
+    expect(es('stats.levelsCompleted', { count: 12 })).toBe('12 niveles');
+    expect(es('stats.levelsCompleted', { count: 0 })).toBe('Ninguno');
+    const en = createTranslator('en');
+    expect(en('stats.levelsCompleted', { count: 1 })).toBe('1 level');
+    expect(en('stats.levelsCompleted', { count: 2500 })).toBe('2,500 levels');
+    expect(en('levels.won', { level: 4, count: 1 })).toBe('Level 4, 1 star');
+  });
+
+  it.each(LOCALES)('%s: los bloques plurales tienen rama "other"', (locale) => {
+    for (const value of Object.values(MESSAGES[locale])) {
+      if (value.includes(', plural,')) expect(value).toMatch(/other \{/);
+    }
+  });
 });

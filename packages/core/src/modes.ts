@@ -1,8 +1,8 @@
 /**
  * Modos de juego (GDD §4) y sus reglas de ayudas, combos, tiempo y estrellas (GDD §3.6 y §5).
- * Los valores son de partida [AJUSTAR tras la beta]. La elección del modo en el menú y su
- * progresión por separado llegan en la Fase 5; aquí solo vive lo que necesitan la partida y el
- * cálculo de puntos (también el del servidor en la Etapa D).
+ * Los valores son de partida [AJUSTAR tras la beta]. El modo se elige en el menú y cada uno tiene
+ * su propia progresión de niveles (`progression.ts`; GDD §4); aquí vive lo que necesitan la partida
+ * y el cálculo de puntos (también el del servidor en la Etapa D).
  */
 
 export type GameMode = 'relaxed' | 'normal' | 'expert';
@@ -37,8 +37,8 @@ export interface ModeRules {
   /** El reloj se ve en el HUD (en Relajado no hay reloj visible). */
   readonly showTimer: boolean;
   /**
-   * Tiempo límite como múltiplo del tiempo objetivo; `null` = sin límite. La cuenta atrás y la
-   * ventana "¿Un poco más?" llegan en la Fase 5; las estrellas de Experto ya lo usan.
+   * Tiempo límite como múltiplo del tiempo objetivo; `null` = sin límite. Al agotarse se pierde el
+   * tablero (GDD §3.5). La ventana "¿Un poco más?" (+60 s con anuncio o monedas) llega en la Fase 9.
    */
   readonly timeLimitFactor: number | null;
   readonly stars: StarRule;

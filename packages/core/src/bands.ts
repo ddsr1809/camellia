@@ -1,6 +1,7 @@
 /**
- * Bandas de dificultad iniciales (GDD §6). Son valores de partida [AJUSTAR]: la curva definitiva
- * por nivel llega en la Fase 5. Las usa la validación masiva de niveles (GDD §9).
+ * Bandas de dificultad (GDD §6). Son valores de partida [AJUSTAR]. La curva por nivel
+ * (`progression.ts`) avanza dentro de cada banda; la validación masiva (GDD §9) las usa también
+ * para muestrear tableros al azar.
  */
 import type { GeneratorParams } from './generator';
 import { createRng } from './rng';

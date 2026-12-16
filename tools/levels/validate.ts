@@ -1,7 +1,8 @@
 /**
  * Validación masiva de niveles (GDD §9, plan maestro §4.3).
  *
- * Genera niveles en cada banda de dificultad y comprueba que todos se resuelven:
+ * Genera niveles y comprueba que todos se resuelven. Por defecto muestrea tableros al azar en cada
+ * banda de dificultad; con `--curve` valida los niveles reales de la progresión (1…N de cada modo):
  *   1. reglas del tablero (tipos en número par, fichas esperadas, no empieza bloqueado);
  *   2. la solución de referencia del generador vacía el tablero;
  *   3. el solver, de forma independiente, encuentra una solución (y esta también vacía el tablero);
@@ -9,6 +10,7 @@
  *
  * Uso:  pnpm levels:validate [--count 10000] [--bands intro,easy,medium,hard]
  *                            [--max-nodes 200000] [--prefix validate]
+ *       pnpm levels:validate --curve [--to 1000] [--modes relaxed,normal,expert]
  * Sale con código 1 si algún nivel falla.
  */
 import { performance } from 'node:perf_hooks';
@@ -19,15 +21,22 @@ import {
   DEFAULT_SOLVER_MAX_NODES,
   deriveSeed,
   encodeBoard,
+  GAME_MODES,
+  type GameMode,
   generateLevel,
+  type GeneratorParams,
   getBoardStatus,
   hasEvenKinds,
+  isGameMode,
   LEVEL_BAND_IDS,
   type LevelBand,
+  levelPlan,
+  LEVELS_PER_MODE,
   replay,
   sampleBandParams,
   solve,
 } from '../../packages/core/src/index';
+import { EARLY_KIND_POOL } from '../../packages/content/src/tiles';
 
 const { values } = parseArgs({
   options: {
@@ -35,6 +44,9 @@ const { values } = parseArgs({
     bands: { type: 'string', default: LEVEL_BAND_IDS.join(',') },
     'max-nodes': { type: 'string', default: String(DEFAULT_SOLVER_MAX_NODES) },
     prefix: { type: 'string', default: 'validate' },
+    curve: { type: 'boolean', default: false },
+    to: { type: 'string', default: String(LEVELS_PER_MODE) },
+    modes: { type: 'string', default: GAME_MODES.join(',') },
   },
 });
 
@@ -51,6 +63,49 @@ if (!Number.isInteger(total) || total < 1 || !Number.isInteger(maxNodes) || maxN
   console.error('--count y --max-nodes deben ser enteros positivos');
   exit(2);
 }
+const curveTo = Number(values.to);
+const modes = values.modes.split(',').map((m) => m.trim());
+if (values.curve) {
+  if (!Number.isInteger(curveTo) || curveTo < 1) {
+    console.error('--to debe ser un entero positivo');
+    exit(2);
+  }
+  for (const mode of modes) {
+    if (!isGameMode(mode)) {
+      console.error(`Modo desconocido: ${mode}. Opciones: ${GAME_MODES.join(', ')}`);
+      exit(2);
+    }
+  }
+}
+
+/** Un tablero que validar: etiqueta para el informe, semilla y parámetros. */
+interface Case {
+  readonly id: string;
+  readonly seed: number;
+  readonly params: GeneratorParams;
+}
+
+/** Grupos del informe: bandas (muestreo al azar) o modos (niveles reales con `--curve`). */
+const groups: { readonly name: string; readonly cases: () => Iterable<Case> }[] = values.curve
+  ? (modes as GameMode[]).map((mode) => ({
+      name: mode,
+      *cases() {
+        for (let n = 1; n <= curveTo; n++) {
+          const plan = levelPlan(mode, n, { earlyKindPool: EARLY_KIND_POOL });
+          yield { id: `${mode} nivel ${n}`, seed: plan.seed, params: plan.params };
+        }
+      },
+    }))
+  : bands.map((band) => ({
+      name: band,
+      *cases() {
+        const perBand = Math.ceil(total / bands.length);
+        for (let i = 0; i < perBand; i++) {
+          const seed = deriveSeed(values.prefix, band, i);
+          yield { id: `${band} #${i}`, seed, params: sampleBandParams(band, seed) };
+        }
+      },
+    }));
 
 interface BandStats {
   levels: number;
@@ -68,12 +123,12 @@ interface BandStats {
   slideSteps: number;
 }
 
-const perBand = Math.ceil(total / bands.length);
 const failures: string[] = [];
-const stats = new Map<LevelBand, BandStats>();
+const stats = new Map<string, BandStats>();
 const started = performance.now();
+let validated = 0;
 
-for (const band of bands) {
+for (const group of groups) {
   const s: BandStats = {
     levels: 0,
     failures: 0,
@@ -89,16 +144,16 @@ for (const band of bands) {
     minSlack: Infinity,
     slideSteps: 0,
   };
-  stats.set(band, s);
+  stats.set(group.name, s);
 
-  for (let i = 0; i < perBand; i++) {
-    const seed = deriveSeed(values.prefix, band, i);
-    const params = sampleBandParams(band, seed);
+  for (const { id, seed, params } of group.cases()) {
     const fail = (why: string): void => {
       s.failures++;
-      failures.push(`[${band} #${i} seed=${seed} ${JSON.stringify(params)}] ${why}`);
+      failures.push(`[${id} seed=${seed} ${JSON.stringify(params)}] ${why}`);
     };
+    const i = s.levels;
     s.levels++;
+    validated++;
 
     let level;
     const t0 = performance.now();
@@ -151,13 +206,13 @@ for (const band of bands) {
 
 const avg = (sum: number, n: number): string => (n ? (sum / n).toFixed(2) : '-');
 console.info(
-  `\nValidación de niveles (${perBand * bands.length} niveles, solver ≤ ${maxNodes} nodos)\n`,
+  `\nValidación de niveles${values.curve ? ' de la curva' : ''} (${validated} niveles, solver ≤ ${maxNodes} nodos)\n`,
 );
 // eslint-disable-next-line no-console -- la tabla es la salida del script
 console.table(
   Object.fromEntries(
-    [...stats].map(([band, s]) => [
-      band,
+    [...stats].map(([name, s]) => [
+      name,
       {
         niveles: s.levels,
         fallos: s.failures,

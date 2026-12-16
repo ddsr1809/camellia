@@ -45,6 +45,8 @@ Sin SDK local: GitHub → Actions → **CI** → «Run workflow» en `developmen
 | `pnpm assets:build` | Exporta `art-source/` → `apps/client/public/assets/` |
 | `pnpm assets:check` | Valida nombres, tamaños, presupuesto y licencias de los assets |
 | `pnpm contrast` | Comprueba el contraste WCAG de la paleta |
+| `pnpm levels:validate` | Genera y resuelve 10 000 tableros al azar repartidos por bandas de dificultad |
+| `pnpm levels:curve` | Genera y resuelve los 1000 niveles de cada modo (la progresión real) |
 | `pnpm check` | Todo lo anterior (menos el build), como el CI |
 
 ## Estructura
@@ -58,7 +60,7 @@ packages/
 apps/
   client/     Juego: Phaser 4 (tablero) + capa de interfaz HTML; android/ (Capacitor)
 art-source/   Fuentes de arte y audio (Git LFS)
-tools/        Scripts: assets, contraste
+tools/        Scripts: assets, contraste, validación de niveles
 docs/         GDD, guía de estilo, wireframes, KPIs, ADR, licencias de assets
 ```
 
@@ -67,7 +69,7 @@ docs/         GDD, guía de estilo, wireframes, KPIs, ADR, licencias de assets
 - Solo hay dos ramas: **`development`** (todo el trabajo) y **`main`** (lo publicado). Al cerrar
   una fase: merge `development` → `main` y etiqueta.
 - Commits convencionales (`feat:`, `fix:`, `chore:`, `docs:`, `art:`…).
-- El CI (GitHub Actions) ejecuta formato, lint, tipos, pruebas, assets, contraste y build web en
-  cada push a `development` y `main`.
+- El CI (GitHub Actions) ejecuta formato, lint, tipos, pruebas, validación de niveles, assets,
+  contraste y build web en cada push a `development` y `main`.
 - Decisiones técnicas en [`docs/adr/`](docs/adr/); el resto de la documentación en
   [`docs/README.md`](docs/README.md).

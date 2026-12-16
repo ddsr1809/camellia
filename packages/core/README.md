@@ -21,11 +21,12 @@ Reglas del paquete (las hace cumplir ESLint y su `tsconfig.json`):
 | `rules.ts` | `canMatch`, `findMatches`, `findSlideMoves`, `previewSlide`, `applyMove`, `getBoardStatus` |
 | `solver.ts` | `solve` (DFS con memorización) y `findHint` |
 | `generator.ts` | `generateLevel` (construcción inversa + certificado) |
-| `bands.ts` | Bandas de dificultad iniciales del GDD §6 |
+| `bands.ts` | Bandas de dificultad del GDD §6 |
+| `progression.ts` | Curva de niveles: `levelPlan(modo, nivel)` (semilla por modo y parámetros con dientes de sierra) |
 | `rng.ts` | `createRng` (xoshiro128\*\*), `hashString`, `deriveSeed`, `dailySeed` |
 | `replay.ts` | `replay`, `replayActions` (con barajar y deshacer), `encodeBoard`/`decodeBoard`, `encodeMoves`/`encodeActions`, `GameRecord` |
 | `modes.ts` | Modos Relajado, Normal y Experto: `MODE_RULES` (ayudas, combo, tiempo, estrellas) |
-| `scoring.ts` | Puntos por par, combos, tiempo objetivo, bono de tiempo y estrellas (`scorePair`, `finalScore`) |
+| `scoring.ts` | Puntos por par, combos, tiempo objetivo y límite, bono de tiempo y estrellas (`scorePair`, `finalScore`, `timeLeftMs`) |
 | `shuffle.ts` | `shuffleBoard`: barajar sin dejar el tablero bloqueado (determinista) |
 
 ## Uso rápido

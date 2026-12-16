@@ -21,5 +21,7 @@ retocarlo a mano y no usarlo para el logo ni la marca.
 | Archivo o patrón | Autor | Fuente / URL | Licencia | Atribución | Fecha | Notas |
 |---|---|---|---|---|---|---|
 | `apps/client/android/app/src/main/res/**` | Ionic (plantilla de Capacitor) | https://github.com/ionic-team/capacitor | MIT | No | 2026-12-16 | Iconos y splash por defecto del APK de depuración. Se sustituyen con `pnpm icons` en la Fase 8 |
-| `ui_icon_*` | ddsr1809 | `art-source/ui/` (dibujado a mano en SVG) | Propia | No | 2026-12-16 | Iconos de pausa, pista, barajar y deshacer (Fase 4). Trazo 2,5 a 24 dp, extremos redondeados (guía de estilo §4) |
+| `ui_icon_*` | ddsr1809 | `art-source/ui/` (dibujado a mano en SVG) | Propia | No | 2026-12-16 | Iconos de pausa, pista, barajar y deshacer (Fase 4); atrás, siguiente, ajustes, estadísticas, niveles, jugar, candado, completado y reloj de arena (Fase 5). Trazo 2,5 a 24 dp, extremos redondeados (guía de estilo §4) |
+| `ui_tutorial_*` | ddsr1809 | `art-source/ui/` (dibujado a mano en SVG) | Propia | No | 2026-12-16 | Mano del tutorial (Fase 5). La punta del dedo está en (24, 6) de 64×64 |
+| `bg_menu_*` | ddsr1809 | `art-source/backgrounds/` (dibujado a mano en SVG) | Propia | No | 2026-12-16 | Fondo del menú "té y jardín de camelias" (Fase 5). Vectorial: el cliente lo usa tal cual con `background-size: cover`; centro tranquilo para los botones |
 | `ui_star_*` | ddsr1809 | `art-source/ui/` (dibujado a mano en SVG) | Propia | No | 2026-12-16 | Estrella llena y vacía de la pantalla de victoria (Fase 4) |

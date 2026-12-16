@@ -1,5 +1,5 @@
 /**
- * Efectos de sonido **placeholder** (fases 3 y 4), sintetizados al momento con Web Audio (al estilo
+ * Efectos de sonido **placeholder** (fases 3 a 5), sintetizados al momento con Web Audio (al estilo
  * de jsfxr: osciladores con envolvente corta). No hay archivos ni licencias. En la Fase 7 se
  * sustituyen por los `sfx_*` del plan §6.7 con la misma interfaz (`play(nombre)`); el nombre del
  * asset definitivo de cada uno está en `SFX_ASSETS`.
@@ -21,7 +21,16 @@ export type SfxName =
   | 'hint'
   | 'shuffle'
   | 'undo'
-  | 'star';
+  | 'star'
+  // Interfaz (Fase 5, plan §6.7): botones, ventanas, interruptores y páginas.
+  | 'click'
+  | 'open'
+  | 'close'
+  | 'toggle'
+  | 'page'
+  // Reloj de Experto: aviso de poco tiempo y tiempo agotado (suaves, GDD §11).
+  | 'timeLow'
+  | 'timeUp';
 
 /** Asset final de cada sonido (plan §6.7 y §6.10). `match` y `combo` tienen variantes. */
 export const SFX_ASSETS: Readonly<Record<SfxName, string>> = {
@@ -39,6 +48,13 @@ export const SFX_ASSETS: Readonly<Record<SfxName, string>> = {
   shuffle: 'sfx_shuffle',
   undo: 'sfx_undo',
   star: 'sfx_star_1',
+  click: 'sfx_ui_click',
+  open: 'sfx_ui_open',
+  close: 'sfx_ui_close',
+  toggle: 'sfx_ui_toggle',
+  page: 'sfx_ui_page',
+  timeLow: 'sfx_time_low',
+  timeUp: 'sfx_time_up',
 };
 
 export interface SfxOptions {
@@ -151,6 +167,28 @@ const SOUNDS: Readonly<Record<StaticSfx, readonly Note[]>> = {
     gain: 0.22,
   })),
   undo: [{ freq: 700, to: 1100, at: 0, dur: 0.12, type: 'triangle', gain: 0.22 }],
+  // Interfaz: clics de madera más cortos y bajos que los de las fichas.
+  click: [{ freq: 1100, to: 800, at: 0, dur: 0.035, type: 'triangle', gain: 0.22 }],
+  open: [
+    { freq: E5, at: 0, dur: 0.08, type: 'sine', gain: 0.16 },
+    { freq: A5, at: 0.06, dur: 0.12, type: 'sine', gain: 0.14 },
+  ],
+  close: [
+    { freq: A5, at: 0, dur: 0.08, type: 'sine', gain: 0.14 },
+    { freq: E5, at: 0.06, dur: 0.12, type: 'sine', gain: 0.12 },
+  ],
+  toggle: [{ freq: 1500, to: 1200, at: 0, dur: 0.03, type: 'triangle', gain: 0.2 }],
+  page: [{ freq: 900, to: 1300, at: 0, dur: 0.06, type: 'triangle', gain: 0.16 }],
+  // Dos campanadas graves: aviso, no alarma.
+  timeLow: [
+    { freq: G4, at: 0, dur: 0.18, type: 'sine', gain: 0.22 },
+    { freq: G4, at: 0.3, dur: 0.18, type: 'sine', gain: 0.22 },
+  ],
+  timeUp: [
+    { freq: E4, at: 0, dur: 0.3, type: 'sine', gain: 0.22 },
+    { freq: C4, at: 0.25, dur: 0.6, type: 'sine', gain: 0.2 },
+    { freq: G3, at: 0.25, dur: 0.8, type: 'sine', gain: 0.18 },
+  ],
 };
 
 /** Notas de un sonido; `match` rota sus variantes y `combo`/`star` suben con el nivel. */

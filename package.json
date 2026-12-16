@@ -25,6 +25,7 @@
     "assets:check": "node tools/assets/check.mjs",
     "contrast": "node tools/check-contrast.mjs",
     "levels:validate": "tsx tools/levels/validate.ts",
+    "levels:curve": "tsx tools/levels/validate.ts --curve",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm assets:check && pnpm contrast"
   },
   "devDependencies": {

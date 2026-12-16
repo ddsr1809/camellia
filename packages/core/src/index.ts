@@ -159,6 +159,25 @@ export {
   TARGET_SECONDS_PER_PAIR,
   targetTimeMs,
   TIME_BONUS_PER_SECOND,
+  TIME_WARNING_FRACTION,
   timeBonus,
+  timeLeftMs,
   timeLimitMs,
+  isTimeRunningOut,
 } from './scoring';
+
+export {
+  bandForLevel,
+  bandProgress,
+  EARLY_LEVELS_UNTIL,
+  LEVEL_CURVE_VERSION,
+  levelBeat,
+  type LevelBeat,
+  levelPlan,
+  type LevelPlan,
+  type LevelPlanOptions,
+  LEVELS_PER_MODE,
+  levelSeed,
+  MAX_CURVE_COLS,
+  MAX_CURVE_ROWS,
+} from './progression';

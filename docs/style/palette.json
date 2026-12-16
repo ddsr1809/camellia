@@ -40,6 +40,9 @@
     { "fg": "hint", "bg": "table", "min": 3, "label": "Brillo de pista sobre mesa" },
     { "fg": "success", "bg": "paper", "min": 4.5, "label": "Texto de éxito" },
     { "fg": "error", "bg": "paper", "min": 4.5, "label": "Texto de error" },
+    { "fg": "ink", "bg": "tileEdge", "min": 4.5, "label": "Pestaña no elegida (selector de modo)" },
+    { "fg": "inkSoft", "bg": "tileEdge", "min": 3, "label": "Candado de nivel bloqueado" },
+    { "fg": "ink", "bg": "tileFace", "min": 4.5, "label": "Número de nivel en el selector" },
     { "fg": "nightText", "bg": "nightPanel", "min": 4.5, "label": "Texto en tema noche" },
     { "fg": "nightTileFace", "bg": "nightTable", "min": 3, "label": "Ficha sobre mesa noche" }
   ]

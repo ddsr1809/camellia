@@ -94,7 +94,7 @@ Dos celdas están en **línea libre** si están en la **misma fila o la misma co
 - **Bloqueo:** no existe ningún par posible, ni tocando ni con ningún deslizamiento. Se detecta tras cada movimiento.
   - Relajado: **barajar automático** (gratis) con aviso suave.
   - Normal/Experto: ventana de bloqueo → **Barajar** (cuesta 1 barajar: incluido por nivel, monedas o anuncio), **Pista** no aplica, **Reiniciar**.
-- **Derrota (solo Experto):** se acaba el tiempo → ventana "¿Un poco más?" (+60 s con anuncio o monedas, una vez) o reiniciar.
+- **Derrota (solo Experto):** se acaba el tiempo → ventana "¿Un poco más?" (+60 s con anuncio o monedas, una vez) o reiniciar. **Implementado en la Fase 5** (ADR-0008): cuenta atrás con aviso en el último 20 % (o 10 s) y ventana "Se acabó el tiempo" con Reintentar y Menú; "¿Un poco más?" llega con los anuncios y las monedas (Fase 9).
 - El generador garantiza que **todo tablero inicial tiene solución** (ver 9). Barajar también produce siempre un estado con al menos un par y, si es posible, resoluble según el solver.
 
 ### 3.6 Ayudas
@@ -119,7 +119,7 @@ Dos celdas están en **línea libre** si están en la **misma fila o la misma co
 | Estrellas | Por ayudas usadas | Por tiempo | Por tiempo restante |
 | Para quién | Jugar tranquilo, aprender | La experiencia principal | Jugadores que buscan reto |
 
-- El modo se elige en el menú y se recuerda. Cada modo tiene **su propia progresión de niveles** (nivel 1…N por modo). [VALIDAR si el original comparte progreso entre modos]
+- El modo se elige en el menú y se recuerda. Cada modo tiene **su propia progresión de niveles** (nivel 1…N por modo) y sus propios tableros (semillas por modo). [VALIDAR si el original comparte progreso entre modos] **Implementado en la Fase 5** (ADR-0008).
 - El **reto diario** se juega en un modo fijo (Normal) para que sea comparable entre jugadores.
 
 ---
@@ -165,6 +165,7 @@ El **tiempo objetivo** se calcula a partir del número de pares y de la dificult
 
 - **Ritmo de dientes de sierra:** cada 5 niveles uno más fácil ("respiro"); cada 10 uno algo más largo.
 - **Tutorial** en el nivel 1 (tocar), nivel 2 (deslizar) y nivel 3 (pista y barajar). Ver `docs/wireframes.md`.
+- **Implementado en la Fase 5** (`levelPlan` de `@mahjong/core`, ADR-0008): dentro de cada banda el tablero crece de forma lineal (filas, columnas, tipos) y la dificultad avanza hacia la de la banda siguiente; los niveles 10, 20, 30… tienen una fila más y el tablero lleno, y los 5, 15, 25… un 30 % menos de tipos y −0,2 de dificultad. Máximo 10 × 7. 1000 niveles por modo validados en el CI (`pnpm levels:curve`); el nivel 2 empieza con huecos (D9). [AJUSTAR tras la beta]
 - **Selección de tipos:** en los primeros niveles se usan diseños muy distintos entre sí (p. ej. círculos 1, bambú 5, dragón rojo, viento Este…) y nunca pares confusos (6/9 círculos, 7/8 bambúes) hasta el nivel ~50.
 
 ---
@@ -219,6 +220,7 @@ Ejemplos: primer par, primer deslizamiento, 10/100/1000 pares, primer Combo Mast
 
 ### 8.5 Estadísticas
 Partidas, victorias por modo, mejor tiempo, pares totales, mejor combo, rachas del reto diario, porcentaje de días completados.
+**Implementado en la Fase 5** (salvo las del reto diario, Fase 6): tableros jugados y completados, porcentaje, tiempo de juego, parejas (y deslizando), mejor combo, Combo Master, pistas y barajadas; por modo, nivel actual, niveles completados, estrellas, niveles con 3 estrellas, mejor tiempo, mejor puntuación y, en Experto, tableros sin tiempo. Se suman al terminar cada tablero (D11).
 
 ---
 
@@ -235,6 +237,7 @@ Partidas, victorias por modo, mejor tiempo, pares totales, mejor combo, rachas d
 - La partida en curso se guarda como `seed + lista de movimientos` (reproducible) más un *snapshot* por rapidez.
 - Momentos de guardado: cada par, al pausar, al ir a segundo plano, antes de cada anuncio y de cada compra.
 - **Exportar/importar copia** (código o archivo) desde Ajustes: mitiga el problema de "perdí todo al cambiar de teléfono" antes de que existan cuentas.
+- **Implementado en la Fase 5** (ADR-0008): `SaveData` v1 (ajustes, tutorial, progreso y mejores resultados por modo, estadísticas) en la clave `save`, copia de la versión anterior en `save.prev` y una partida a medias por modo en `game.<modo>` (`semilla + acciones + tiempos`, se reconstruye con los mismos puntos y deshacer). El progreso del prototipo se migra al modo Normal. Reto diario, trofeos, logros, monedas, compras y eventos se añaden en sus fases con su migración; exportar/importar llega con la pantalla de Ajustes (Fase 7).
 
 ---
 
@@ -275,7 +278,10 @@ Cuentas, nube, rankings, torneos, multijugador (Etapa D); iOS (Etapa C); web/esc
 | D2 | Stack (TS + Phaser 4 + Capacitor) | **Decidido:** registrado en `docs/adr/0001-stack-tecnologico.md` | ddsr1809, Fase 1 |
 | D3 | Arte en casa, por encargo o mixto | Mixto (ver guía de estilo §9) | ddsr1809, Fase 0 |
 | D4 | Desempate de parejas tras deslizar | La más cercana; empate → fila. **Implementado así en `core` (ADR-0005)**; se cambia en un solo sitio si el original difiere | Validar con el original |
-| D5 | ¿Progreso separado por modo? | Sí | Validar con el original |
+| D5 | ¿Progreso separado por modo? | Sí. **Implementado en la Fase 5** (también tableros distintos por modo) | Validar con el original |
 | D6 | Alternativa por toques al deslizar | **Implementada en la Fase 3:** tocar la ficha y después una celda vacía de su fila o columna (ADR-0006). Pendiente de validar con usuarios | Fase 3 (prueba con usuarios) |
 | D7 | Banner en el menú | No al lanzar | Fase 9 |
 | D8 | ¿Deshacer cuenta como ayuda para las estrellas de Relajado? | No (solo pistas y barajar manual). Implementado así en la Fase 4 | Validar en la beta |
+| D9 | Tutorial de deslizar con el tablero lleno no tiene deslizamientos | El nivel 2 empieza al 80 % de densidad. Implementado en la Fase 5 | Validar con usuarios |
+| D10 | ¿"Otro tablero" desbloquea el nivel siguiente sin ganar? | Sí: nadie se queda atascado en un nivel (no da estrellas). Implementado en la Fase 5 | Validar en la beta |
+| D11 | ¿Cuándo cuentan las estadísticas de un tablero? | Al terminarlo (ganado, sin tiempo o abandonado tras jugar algo); un tablero abierto y cerrado sin jugar no cuenta | Fase 5 |

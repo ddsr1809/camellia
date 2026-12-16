@@ -1,5 +1,12 @@
 import { EARLY_KIND_POOL } from '@mahjong/content';
-import { countTiles, replayRecord, sameLayout } from '@mahjong/core';
+import {
+  applyMove,
+  canMatch,
+  countTiles,
+  GAME_MODES,
+  replayRecord,
+  sameLayout,
+} from '@mahjong/core';
 import { describe, expect, it } from 'vitest';
 import {
   alongDirection,
@@ -9,8 +16,9 @@ import {
   snapDistance,
 } from './gestures';
 import { cellAt, cellCenter, computeBoardLayout, MIN_TILE_DP } from './layout';
-import { bandForLevel, levelSpec } from './levels';
-import { formatTime, GameSession } from './session';
+import { levelSpec } from './levels';
+import { formatTime, GameSession, type SavedGame } from './session';
+import { slideTarget, tutorialSlideMove, tutorialStepFor, tutorialTapMove } from './tutorial';
 
 describe('layout del tablero', () => {
   // Teléfono de referencia: 360×780 dp a 3x, con HUD arriba y barra abajo.
@@ -84,22 +92,14 @@ describe('gestos', () => {
   });
 });
 
-describe('niveles del prototipo', () => {
-  it('asigna la banda del GDD §6 a cada nivel', () => {
-    expect(bandForLevel(1)).toBe('intro');
-    expect(bandForLevel(10)).toBe('intro');
-    expect(bandForLevel(11)).toBe('easy');
-    expect(bandForLevel(50)).toBe('easy');
-    expect(bandForLevel(51)).toBe('medium');
-    expect(bandForLevel(201)).toBe('hard');
-    expect(bandForLevel(5000)).toBe('hard');
-  });
-
-  it('es determinista y evita diseños confusos al principio', () => {
-    expect(levelSpec(7)).toEqual(levelSpec(7));
-    expect(levelSpec(7).seed).not.toBe(levelSpec(8).seed);
-    expect(levelSpec(20).params.kindPool).toEqual(EARLY_KIND_POOL);
-    expect(levelSpec(60).params.kindPool).toBeUndefined();
+describe('niveles por modo', () => {
+  it('es determinista, distinto por modo y evita diseños confusos al principio', () => {
+    expect(levelSpec('normal', 7)).toEqual(levelSpec('normal', 7));
+    expect(levelSpec('normal', 7).seed).not.toBe(levelSpec('normal', 8).seed);
+    expect(levelSpec('normal', 7).seed).not.toBe(levelSpec('expert', 7).seed);
+    expect(levelSpec('normal', 20).params.kindPool).toEqual(EARLY_KIND_POOL);
+    expect(levelSpec('normal', 60).params.kindPool).toBeUndefined();
+    expect(levelSpec('relaxed', 201).band).toBe('hard');
   });
 });
 
@@ -123,7 +123,7 @@ describe('GameSession', () => {
     expect(session.counters.pairs).toBe(session.level.solution.length);
     expect(session.elapsedMs()).toBe(5000 + session.level.solution.length * 1000);
     // La partida se puede reproducir desde semilla + parámetros + movimientos (plan §4.2).
-    expect(replayRecord(session.record()).status).toBe('won');
+    expect(replayRecord(session.gameRecord()).status).toBe('won');
     // Cada par suma puntos; 1 s entre pares está dentro de la ventana, así que el combo sube.
     expect(session.score.points).toBeGreaterThan(session.level.solution.length * 100);
     expect(session.score.bestCombo).toBe(5);
@@ -166,7 +166,7 @@ describe('GameSession', () => {
     expect(session.canShuffle()).toBe(false);
     expect(session.canShuffle(true)).toBe(false); // sin barajado automático fuera de Relajado
     expect(session.canUndo()).toBe(false);
-    expect(sameLayout(replayRecord(session.record()).board, session.board)).toBe(true);
+    expect(sameLayout(replayRecord(session.gameRecord()).board, session.board)).toBe(true);
   });
 
   it('Relajado: deshacer devuelve el tablero y los puntos de antes', () => {
@@ -187,7 +187,7 @@ describe('GameSession', () => {
     expect(session.score.points).toBe(pointsAfterFirst);
     expect(session.hintsLeft).toBeNull();
     expect(session.canShuffle(true)).toBe(true);
-    expect(sameLayout(replayRecord(session.record()).board, afterFirst)).toBe(true);
+    expect(sameLayout(replayRecord(session.gameRecord()).board, afterFirst)).toBe(true);
   });
 
   it('calcula estrellas y bono de tiempo al ganar', () => {
@@ -204,9 +204,127 @@ describe('GameSession', () => {
     expect(result.total).toBe(result.pairs + result.timeBonus);
   });
 
+  it('se guarda y se restaura con los mismos puntos, ayudas y deshacer', () => {
+    let now = 0;
+    const session = new GameSession(6, 'relaxed', () => now);
+    session.resume();
+    const moves = session.level.solution.slice(0, 4);
+    for (const move of moves) {
+      now += 700;
+      session.apply(move);
+    }
+    session.undo();
+    now += 3000;
+    session.hint();
+    session.shuffle();
+    session.recordBounce();
+    now += 1200;
+    session.pause();
+    const saved = JSON.parse(JSON.stringify(session.snapshot())) as SavedGame;
+
+    const restored = GameSession.restore(saved, () => now);
+    expect(restored).not.toBeNull();
+    if (!restored) return;
+    expect(sameLayout(restored.board, session.board)).toBe(true);
+    expect(restored.score).toEqual(session.score);
+    expect(restored.counters).toEqual(session.counters);
+    expect(restored.elapsedMs()).toBe(session.elapsedMs());
+    expect(restored.isRunning).toBe(false);
+    // Deshacer tras restaurar recupera también los puntos de antes.
+    const a = session.undo();
+    const b = restored.undo();
+    expect(a && b && sameLayout(a.board, b.board)).toBe(true);
+    expect(restored.score.points).toBe(session.score.points);
+  });
+
+  it('Normal: las pistas y barajadas gastadas siguen gastadas al restaurar', () => {
+    const session = new GameSession(14, 'normal');
+    session.hint();
+    session.hint(); // la misma pista: no gasta otra
+    session.shuffle();
+    const restored = GameSession.restore(session.snapshot());
+    expect(restored?.hintsLeft).toBe(2);
+    expect(restored?.shufflesLeft).toBe(0);
+    expect(restored?.counters.manualShuffles).toBe(1);
+  });
+
+  it('descarta partidas guardadas que no se pueden reproducir', () => {
+    const session = new GameSession(8, 'normal');
+    const [move] = session.level.solution;
+    if (move) session.apply(move);
+    const saved = session.snapshot();
+    expect(GameSession.restore({ ...saved, curveVersion: saved.curveVersion + 1 })).toBeNull();
+    expect(GameSession.restore({ ...saved, seed: saved.seed + 1 })).toBeNull();
+    expect(GameSession.restore({ ...saved, actions: 'nope!' })).toBeNull();
+    expect(GameSession.restore({ ...saved, times: [] })).toBeNull();
+    expect(GameSession.restore({ ...saved, mode: 'expert' })).toBeNull();
+  });
+
+  it('Experto: la cuenta atrás avisa al final y el tablero se pierde al agotarse', () => {
+    let now = 0;
+    const session = new GameSession(3, 'expert', () => now);
+    const limit = session.timeLimitMs;
+    expect(limit).toBe(session.targetMs * 2);
+    if (limit === null) return;
+    session.resume();
+    now = limit * 0.5;
+    expect(session.timeLeftMs()).toBe(limit * 0.5);
+    expect(session.isTimeRunningOut()).toBe(false);
+    expect(session.checkTimeUp()).toBe(false);
+    now = limit * 0.9;
+    expect(session.isTimeRunningOut()).toBe(true);
+    now = limit + 5000;
+    expect(session.checkTimeUp()).toBe(true);
+    expect(session.checkTimeUp()).toBe(false);
+    expect(session.timedOut).toBe(true);
+    expect(session.isRunning).toBe(false);
+    expect(session.elapsedMs()).toBe(limit);
+    expect(session.timeLeftMs()).toBe(0);
+    const [move] = session.level.solution;
+    if (move) expect(session.apply(move).ok).toBe(false);
+    expect(session.canHint()).toBe(false);
+    expect(session.canShuffle()).toBe(false);
+    // Normal no tiene límite.
+    expect(new GameSession(3, 'normal').timeLeftMs()).toBeNull();
+  });
+
   it('formatea el tiempo como mm:ss', () => {
     expect(formatTime(0)).toBe('00:00');
     expect(formatTime(61_999)).toBe('01:01');
     expect(formatTime(-5)).toBe('00:00');
+  });
+});
+
+describe('tutorial', () => {
+  it('toca en los niveles 1–3 de cualquier modo y solo hasta completarlo', () => {
+    expect(tutorialStepFor(1, [])).toBe('tap');
+    expect(tutorialStepFor(2, [])).toBe('slide');
+    expect(tutorialStepFor(3, ['tap'])).toBe('helpers');
+    expect(tutorialStepFor(1, ['tap'])).toBeNull();
+    expect(tutorialStepFor(4, [])).toBeNull();
+  });
+
+  it('enseña un par de fichas vecinas en el nivel 1 de cada modo', () => {
+    for (const mode of GAME_MODES) {
+      const { board } = new GameSession(1, mode);
+      const move = tutorialTapMove(board);
+      expect(move).not.toBeNull();
+      if (!move) continue;
+      expect(canMatch(board, move.a, move.b)).toBe(true);
+      expect(Math.abs(move.a.row - move.b.row) + Math.abs(move.a.col - move.b.col)).toBe(1);
+    }
+  });
+
+  it('el nivel 2 de cada modo tiene un deslizamiento que enseñar desde el principio', () => {
+    for (const mode of GAME_MODES) {
+      const { board } = new GameSession(2, mode);
+      const move = tutorialSlideMove(board);
+      expect(move).not.toBeNull();
+      if (!move) continue;
+      expect(applyMove(board, move).ok).toBe(true);
+      const target = slideTarget(move);
+      expect(target.row >= 0 && target.row < board.rows).toBe(true);
+      expect(target.col >= 0 && target.col < board.cols).toBe(true);
+    }
   });
 });

@@ -4,13 +4,17 @@ import shuffleIcon from '../../../../art-source/ui/ui_icon_shuffle.svg?raw';
 import undoIcon from '../../../../art-source/ui/ui_icon_undo.svg?raw';
 import starEmpty from '../../../../art-source/ui/ui_star_empty.svg?raw';
 import starFull from '../../../../art-source/ui/ui_star_full.svg?raw';
+import timerIcon from '../../../../art-source/ui/ui_icon_timer.svg?raw';
+import handImage from '../../../../art-source/ui/ui_tutorial_hand.svg?raw';
 import type { Translate } from '@mahjong/content';
+import { el } from './dom';
 
 /**
  * Capa de interfaz HTML sobre el canvas (docs/adr/0001): HUD con nivel, puntos, combo y reloj,
  * barra de ayudas (deshacer, barajar y pista; GDD §3.6) y ventanas (pausa, victoria con estrellas,
- * bloqueo y consejos). Texto nítido, escala con la fuente del sistema, se traduce y lo leen los
- * lectores de pantalla. Los menús completos llegan en la Fase 5.
+ * bloqueo, sin tiempo y ajustes) y el tutorial (burbuja, mano y ayudas resaltadas). Texto nítido,
+ * escala con la fuente del sistema, se traduce y lo leen los lectores de pantalla. Los menús a
+ * pantalla completa están en `screens.ts`.
  *
  * Los iconos son los SVG de `art-source/ui/` (fuente única; `pnpm assets:build` los exporta a PNG
  * para otros usos) insertados en línea para que tomen el color del texto.
@@ -59,14 +63,34 @@ export interface HelpersState {
   readonly hint: HelperButtonState;
 }
 
+/** Burbuja del tutorial (wireframe 2.12). */
+export interface CoachContent {
+  readonly text: string;
+  /** Arriba o abajo del tablero, para no tapar las fichas que señala. */
+  readonly place: 'top' | 'bottom';
+  readonly action?: { readonly label: string; readonly onClick: () => void };
+}
+
+/** Mano del tutorial: toca dos puntos o arrastra de uno a otro (coordenadas CSS). */
+export interface HandGesture {
+  readonly kind: 'tap' | 'drag';
+  readonly from: { readonly x: number; readonly y: number };
+  readonly to: { readonly x: number; readonly y: number };
+}
+
+export type HelperName = 'undo' | 'shuffle' | 'hint';
+
 export interface Hud {
   /** Hueco entre el HUD y la barra inferior donde se dibuja el tablero. */
   readonly boardSlot: HTMLElement;
+  /** Oculta el HUD mientras se ven las pantallas de menú. */
+  setVisible(visible: boolean): void;
   setLevel(level: number): void;
   setScore(points: number): void;
   setTilesLeft(count: number): void;
-  setTime(text: string): void;
-  setTimeVisible(visible: boolean): void;
+  setTime(text: string, warning?: boolean): void;
+  /** Reloj: oculto (Relajado), cronómetro (Normal) o cuenta atrás (Experto). */
+  setClock(kind: 'hidden' | 'elapsed' | 'countdown'): void;
   /** Arranca la barra del combo: `remainingMs` de `windowMs`. Con nivel ≥ 2 muestra el multiplicador. */
   setCombo(level: number, multiplier: number, remainingMs: number, windowMs: number): void;
   clearCombo(): void;
@@ -79,6 +103,12 @@ export interface Hud {
   showComboText(text: string, master: boolean): void;
   /** Aviso breve (p. ej. barajado automático); también lo anuncian los lectores de pantalla. */
   toast(text: string): void;
+  /** Burbuja del tutorial; `null` la quita. */
+  coach(content: CoachContent | null): void;
+  /** Mano animada del tutorial; `null` la quita. */
+  hand(gesture: HandGesture | null): void;
+  /** Resalta botones de ayuda (tutorial del nivel 3). */
+  highlightHelpers(names: readonly HelperName[]): void;
   setLoading(text: string | null): void;
   openModal(content: ModalContent): void;
   closeModal(): void;
@@ -110,6 +140,11 @@ export function createHud(
   const stats = el('div', 'hud-stats');
   const tiles = el('p', 'hud-tiles');
   const time = el('p', 'hud-time');
+  const timeIcon = el('span', 'hud-time-icon');
+  timeIcon.setAttribute('aria-hidden', 'true');
+  timeIcon.innerHTML = timerIcon;
+  const timeText = el('span', 'hud-time-text');
+  time.append(timeIcon, timeText);
   time.setAttribute('aria-label', t('hud.time'));
   stats.append(tiles, time);
   top.append(pause, titles, stats);
@@ -148,7 +183,19 @@ export function createHud(
   loading.setAttribute('role', 'status');
   loading.setAttribute('aria-live', 'polite');
 
-  hud.append(top, combo, boardSlot, bottom, effects, status, loading);
+  // Tutorial: burbuja con el texto (la leen los lectores de pantalla) y mano que señala fichas.
+  const coach = el('div', 'coach');
+  coach.hidden = true;
+  coach.setAttribute('role', 'status');
+  coach.setAttribute('aria-live', 'polite');
+  const coachText = el('p', 'coach-text');
+  coach.append(coachText);
+  const hand = el('div', 'coach-hand');
+  hand.setAttribute('aria-hidden', 'true');
+  hand.innerHTML = handImage;
+  hand.hidden = true;
+
+  hud.append(top, combo, boardSlot, bottom, effects, status, coach, hand, loading);
 
   const backdrop = el('div', 'modal-backdrop');
   backdrop.hidden = true;
@@ -160,7 +207,25 @@ export function createHud(
 
   root.append(hud, backdrop);
 
+  /** Con una ventana abierta, todo lo demás de la capa HTML queda fuera de los lectores. */
+  const setBackgroundHidden = (hidden: boolean): void => {
+    for (const child of root.children) {
+      if (child === backdrop) continue;
+      if (hidden) child.setAttribute('aria-hidden', 'true');
+      else child.removeAttribute('aria-hidden');
+    }
+  };
+
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** La burbuja del tutorial se apoya en el borde del hueco del tablero, que puede cambiar. */
+  const placeCoach = (): void => {
+    if (coach.hidden && !coachText.textContent) return;
+    const r = boardSlot.getBoundingClientRect();
+    coach.style.setProperty('--slot-top', `${r.top}px`);
+    coach.style.setProperty('--slot-bottom', `${window.innerHeight - r.bottom}px`);
+  };
+  new ResizeObserver(placeCoach).observe(boardSlot);
 
   const renderHelper = (
     view: ReturnType<typeof helperButton>,
@@ -179,6 +244,9 @@ export function createHud(
 
   return {
     boardSlot,
+    setVisible: (visible) => {
+      hud.hidden = !visible;
+    },
     setLevel: (n) => {
       level.textContent = t('hud.level', { level: n });
     },
@@ -188,11 +256,15 @@ export function createHud(
     setTilesLeft: (count) => {
       tiles.textContent = t('hud.tilesLeft', { count });
     },
-    setTime: (text) => {
-      time.textContent = text;
+    setTime: (text, warning = false) => {
+      timeText.textContent = text;
+      time.classList.toggle('is-warning', warning);
     },
-    setTimeVisible: (visible) => {
-      time.hidden = !visible;
+    setClock: (kind) => {
+      time.hidden = kind === 'hidden';
+      time.classList.toggle('is-countdown', kind === 'countdown');
+      time.classList.remove('is-warning');
+      time.setAttribute('aria-label', t(kind === 'countdown' ? 'hud.timeLeft' : 'hud.time'));
     },
     setCombo: (lvl, multiplier, remainingMs, windowMs) => {
       combo.classList.add('is-active');
@@ -239,6 +311,47 @@ export function createHud(
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => status.classList.remove('is-visible'), 2600);
     },
+    coach: (content) => {
+      coach.querySelector('.coach-actions')?.remove();
+      if (!content) {
+        coach.hidden = true;
+        coachText.textContent = '';
+        return;
+      }
+      coachText.textContent = content.text;
+      coach.dataset.place = content.place;
+      placeCoach();
+      if (content.action) {
+        const { label, onClick } = content.action;
+        const actions = el('div', 'coach-actions');
+        const button = el('button', 'btn btn-secondary btn-small', label);
+        button.type = 'button';
+        button.addEventListener('click', () => onClick());
+        actions.append(button);
+        coach.append(actions);
+      }
+      coach.hidden = false;
+    },
+    hand: (gesture) => {
+      if (!gesture) {
+        hand.hidden = true;
+        return;
+      }
+      hand.dataset.kind = gesture.kind;
+      hand.style.setProperty('--ax', `${gesture.from.x}px`);
+      hand.style.setProperty('--ay', `${gesture.from.y}px`);
+      hand.style.setProperty('--bx', `${gesture.to.x}px`);
+      hand.style.setProperty('--by', `${gesture.to.y}px`);
+      // Reinicia la animación con las posiciones nuevas.
+      hand.hidden = true;
+      void hand.offsetWidth;
+      hand.hidden = false;
+    },
+    highlightHelpers: (names) => {
+      undo.button.classList.toggle('is-highlighted', names.includes('undo'));
+      shuffle.button.classList.toggle('is-highlighted', names.includes('shuffle'));
+      hint.button.classList.toggle('is-highlighted', names.includes('hint'));
+    },
     setLoading: (text) => {
       loading.textContent = text ?? '';
       loading.hidden = text === null;
@@ -246,13 +359,13 @@ export function createHud(
     openModal: (content) => {
       renderModal(modal, content);
       backdrop.hidden = false;
-      hud.setAttribute('aria-hidden', 'true');
+      setBackgroundHidden(true);
       modal.querySelector<HTMLElement>('.btn-primary, .btn')?.focus();
     },
     closeModal: () => {
       backdrop.hidden = true;
       modal.innerHTML = '';
-      hud.removeAttribute('aria-hidden');
+      setBackgroundHidden(false);
     },
     isModalOpen: () => !backdrop.hidden,
   };
@@ -343,15 +456,4 @@ function toggleButton(toggle: ModalToggle): HTMLButtonElement {
     toggle.onChange(checked);
   });
   return button;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }

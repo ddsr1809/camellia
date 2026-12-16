@@ -6,6 +6,40 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ## [Sin publicar]
 
 ### Añadido
+- **Fase 5 — Progresión, modos y guardado**:
+  - `@mahjong/core`: curva de niveles `levelPlan(modo, nivel)` con semillas por modo, crecimiento
+    dentro de cada banda y dientes de sierra (respiro cada 5 niveles, nivel largo cada 10);
+    1000 niveles por modo; `LEVEL_CURVE_VERSION`; `timeLeftMs` e `isTimeRunningOut` para Experto.
+  - `pnpm levels:curve`: genera y resuelve los 3000 niveles de la progresión (también en el CI).
+  - Menú principal con fondo propio: selector de modo (Relajado, Normal, Experto) que se recuerda,
+    «Jugar · Nivel N» o «Continuar · Nivel N», barra de progreso, accesos a Niveles y
+    Estadísticas, y ajustes rápidos (sonido y vibración).
+  - Selector de niveles: pestañas de modo, páginas de 30 niveles, candado, estrellas, marca de
+    completado, siguiente nivel resaltado y partida a medias marcada.
+  - Pantalla de estadísticas: general y por modo (nivel, completados, estrellas, 3 estrellas, mejor
+    tiempo, mejor puntuación, tableros sin tiempo en Experto).
+  - Experto: cuenta atrás en el HUD con aviso en el último tramo y ventana «Se acabó el tiempo».
+  - Guardado versionado (`SaveData` v1): ajustes, tutorial, progreso y mejor resultado de cada
+    nivel por modo y estadísticas; copia de la versión anterior (`save.prev`) para recuperar datos
+    dañados; partida a medias de cada modo (`semilla + acciones + tiempos`) que se retoma con los
+    mismos puntos, combos y deshacer; migración del progreso del prototipo.
+  - Tutorial interactivo en los niveles 1–3: par resaltado con el resto atenuado, mano animada que
+    toca o arrastra, burbuja de texto y ayudas que laten; se puede saltar.
+  - Assets: iconos SVG propios (atrás, siguiente, ajustes, estadísticas, niveles, jugar, candado,
+    completado, reloj de arena), mano del tutorial, fondo del menú `bg_menu_garden` y sonidos de
+    interfaz y del reloj de Experto.
+  - Plurales ICU en el traductor y textos nuevos en es, en y pt-BR.
+  - Eventos `screen_view`, `level_resume` y `level_fail`; `tutorial_step` con `status`.
+  - ADR 0008.
+
+### Cambiado
+- Cada modo tiene su propio progreso y sus propios tableros: los niveles ya no coinciden con los
+  del prototipo (el nivel alcanzado se conserva en Normal).
+- Los consejos en ventana de los niveles 1–3 pasan a ser el tutorial interactivo.
+- La pausa añade «Menú principal» y la victoria, «Menú» y «¡Nuevo récord!».
+- «Otro tablero» desbloquea el nivel siguiente del modo.
+
+### Añadido (fases anteriores)
 - **Fase 4 — Ayudas, combos y puntuación**:
   - `@mahjong/core`: modos Relajado, Normal y Experto (`MODE_RULES`: pistas, barajadas, barajado
     automático, deshacer, ventana de combo, reloj y estrellas); puntuación pura (100 por par, +20 %
@@ -30,11 +64,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
     `shuffle_used`, `undo_used` y `combo_reached`.
   - ADR 0007.
 
-### Cambiado
-- «Reiniciar» pasa de la barra inferior a la pausa; la barra inferior es para las ayudas.
-- La ventana de victoria muestra puntos y mejor combo en lugar de parejas y deslizamientos.
-
-### Añadido (fases anteriores)
+  - Cambios: «Reiniciar» pasa de la barra inferior a la pausa; la victoria muestra puntos y mejor
+    combo en lugar de parejas y deslizamientos.
 - **Fase 3 — Prototipo jugable (greybox)** (`apps/client`):
   - Escena de juego con Phaser 4: tocar para seleccionar y emparejar, arrastrar con vista previa
     de la pareja, ajuste a la cuadrícula y rebote; resistencia cuando no hay sitio.

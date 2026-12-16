@@ -76,6 +76,8 @@ export interface GameSceneHooks {
   onPairCleared(info: PairClearedInfo): void;
   /** Terminaron las animaciones y el tablero quedó ganado o bloqueado. */
   onEnd(status: 'won' | 'blocked'): void;
+  /** El tablero se recolocó (cambio de tamaño): lo que se dibuja encima en HTML debe moverse. */
+  onLayout(): void;
   /** Sonido y vibración. `level`: nivel de combo. */
   feedback(event: FeedbackEvent, level?: number): void;
 }
@@ -165,6 +167,8 @@ export class GameScene extends Scene {
   private warnedSmallTiles = false;
   /** Pares que aún se están animando: el final de partida se anuncia cuando llegan a 0. */
   private pendingPairs = 0;
+  /** Tutorial: solo estas celdas responden y el resto del tablero se atenúa. */
+  private focus: readonly Cell[] | null = null;
 
   constructor(hooks: GameSceneHooks) {
     super({ key: 'game' });
@@ -215,6 +219,7 @@ export class GameScene extends Scene {
     this.cancelDrag();
     this.clearSelection();
     this.clearHint();
+    this.focus = null;
     this.pendingPairs = 0;
     this.lastComboLevel = 0;
     for (const sprite of this.sprites.values()) sprite.destroy();
@@ -241,6 +246,8 @@ export class GameScene extends Scene {
     this.cancelDrag();
     const dpr = 1 / this.scale.zoom;
     const css = this.hooks.getBoardArea();
+    // HUD oculto (pantallas de menú): no hay hueco que medir; se recoloca al volver.
+    if (css.width <= 0 || css.height <= 0) return;
     const area: Rect = {
       x: css.x * dpr,
       y: css.y * dpr,
@@ -257,8 +264,39 @@ export class GameScene extends Scene {
     }
     this.refreshTextures();
     this.syncSprites(board);
+    this.applyFocus();
     const hint = this.hint?.move;
     if (hint) this.showHint(hint);
+    this.hooks.onLayout();
+  }
+
+  /** Centro y ancho de una celda en píxeles CSS (para dibujar encima en la capa HTML). */
+  cellPosition(
+    cell: Cell,
+  ): { readonly x: number; readonly y: number; readonly size: number } | null {
+    const layout = this.layout;
+    if (!layout) return null;
+    const dpr = 1 / this.scale.zoom;
+    const { x, y } = cellCenter(layout, cell);
+    return { x: x / dpr, y: y / dpr, size: layout.tileWidth / dpr };
+  }
+
+  /**
+   * Tutorial (wireframe 2.12): solo `cells` responden a los toques y el resto de fichas se atenúa.
+   * `null` lo quita.
+   */
+  setFocus(cells: readonly Cell[] | null): void {
+    this.focus = cells && cells.length > 0 ? cells : null;
+    if (this.focus) this.clearSelection();
+    this.applyFocus();
+  }
+
+  /** Tiempo agotado en Experto: el tablero se apaga como al bloquearse y deja de responder. */
+  showTimeUp(): void {
+    this.cancelDrag();
+    this.clearSelection();
+    this.clearHint();
+    for (const sprite of this.sprites.values()) sprite.setTint(0x9a9a9a);
   }
 
   /** Pista (GDD §3.6): brillo ámbar que late en el par; si es un deslizamiento, flecha y destino. */
@@ -541,6 +579,20 @@ export class GameScene extends Scene {
     return tile ? (this.sprites.get(tile.id) ?? null) : null;
   }
 
+  private applyFocus(): void {
+    const focus = this.focus;
+    const session = this.session;
+    for (const sprite of this.sprites.values()) sprite.setAlpha(1);
+    if (!focus || !session) return;
+    const keep = new Set(
+      focus.map((cell) => getTile(session.board, cell)?.id).filter((id) => id !== undefined),
+    );
+    for (const [id, sprite] of this.sprites) {
+      this.tweens.killTweensOf(sprite);
+      sprite.setScale(1).setAlpha(keep.has(id) ? 1 : 0.35);
+    }
+  }
+
   private dealIn(): void {
     if (this.reducedMotion) return;
     let i = 0;
@@ -564,13 +616,14 @@ export class GameScene extends Scene {
 
   private onPointerDown(p: Input.Pointer): void {
     if (!this.inputEnabled || this.drag || !this.session || !this.layout) return;
-    if (this.session.status !== 'playing') return;
+    if (!this.session.isPlayable) return;
     this.hooks.onInteraction();
     const cell = cellAt(this.layout, p.x, p.y);
     if (!cell) {
       if (this.selected) this.deselect();
       return;
     }
+    if (this.focus && !this.focus.some((c) => sameCell(c, cell))) return;
     this.drag = {
       pointerId: p.id,
       startX: p.x,

@@ -3,8 +3,11 @@ import {
   type Board,
   type BoardStatus,
   comboRemainingMs,
+  CORE_RULES_VERSION,
   createGameRecord,
+  decodeActions,
   DEFAULT_GAME_MODE,
+  encodeActions,
   finalScore,
   type FinalScore,
   findHint,
@@ -12,10 +15,14 @@ import {
   type GameMode,
   type GameRecord,
   generateLevel,
+  GENERATOR_VERSION,
   getBoardStatus,
   INITIAL_SCORE,
+  isTimeRunningOut,
   type Level,
   type LevelBand,
+  type LevelBeat,
+  LEVEL_CURVE_VERSION,
   type LevelSpec,
   MODE_RULES,
   type ModeRules,
@@ -28,6 +35,7 @@ import {
   type ShuffleResult,
   shuffleSeed,
   targetTimeMs,
+  timeLeftMs,
   timeLimitMs,
 } from '@mahjong/core';
 import { levelSpec } from './levels';
@@ -51,6 +59,31 @@ export interface SessionStats {
   readonly undos: number;
 }
 
+/**
+ * Partida en curso guardada (GDD §10): `semilla + acciones + tiempos` (se reconstruye con
+ * `GameSession.restore`) más lo que no se deduce de las acciones. Las versiones permiten descartar
+ * partidas que ya no se pueden reproducir tras una actualización.
+ */
+export interface SavedGame {
+  readonly mode: GameMode;
+  readonly level: number;
+  readonly seed: number;
+  readonly rulesVersion: number;
+  readonly generatorVersion: number;
+  readonly curveVersion: number;
+  /** Acciones con `encodeActions`. */
+  readonly actions: string;
+  /** Tiempo de partida (ms) en el que se hizo cada acción: los puntos y combos dependen de él. */
+  readonly times: readonly number[];
+  /** Tiempo jugado (ms, sin pausas). */
+  readonly elapsedMs: number;
+  readonly hints: number;
+  readonly manualShuffles: number;
+  readonly autoShuffles: number;
+  readonly invalidTaps: number;
+  readonly bounces: number;
+}
+
 /** Pistas o barajadas que quedan: `null` = ilimitadas. */
 export type Allowance = number | null;
 
@@ -71,15 +104,18 @@ export class GameSession {
   readonly mode: GameMode;
   readonly rules: ModeRules;
   readonly band: LevelBand;
+  readonly beat: LevelBeat;
   readonly spec: LevelSpec;
   readonly level: Level;
   /** Tiempo objetivo del tablero (GDD §5.3). */
   readonly targetMs: number;
-  /** Tiempo límite (solo Experto; la cuenta atrás llega en la Fase 5). */
+  /** Tiempo límite (solo Experto; `null` en los demás modos). */
   readonly timeLimitMs: number | null;
   private currentBoard: Board;
   private currentStatus: BoardStatus;
+  private timeUp = false;
   private readonly actionList: GameAction[] = [];
+  private readonly actionTimes: number[] = [];
   private readonly history: Snapshot[] = [];
   private stats: SessionStats = {
     pairs: 0,
@@ -108,11 +144,12 @@ export class GameSession {
     mode: GameMode = DEFAULT_GAME_MODE,
     now: () => number = () => performance.now(),
   ) {
-    const spec = levelSpec(levelNumber);
-    this.levelNumber = Math.max(1, Math.floor(levelNumber));
+    const spec = levelSpec(mode, levelNumber);
+    this.levelNumber = spec.level;
     this.mode = mode;
     this.rules = MODE_RULES[mode];
     this.band = spec.band;
+    this.beat = spec.beat;
     this.spec = { seed: spec.seed, params: spec.params };
     this.level = generateLevel(spec.params, spec.seed);
     this.currentBoard = this.level.board;
@@ -162,16 +199,35 @@ export class GameSession {
     return this.runningSince !== null;
   }
 
+  /** ¿Se jugó algo en este tablero? (para guardar la partida y contar abandonos). */
+  get hasProgress(): boolean {
+    return this.actionList.length > 0 || this.stats.hints > 0;
+  }
+
+  /** Se agotó el tiempo de Experto: el tablero queda perdido (GDD §3.5). */
+  get timedOut(): boolean {
+    return this.timeUp;
+  }
+
+  /** Se puede seguir jugando: tablero en juego y con tiempo. */
+  get isPlayable(): boolean {
+    return this.currentStatus === 'playing' && !this.timeUp;
+  }
+
   /** Aplica un movimiento. Si no es válido, el tablero no cambia. */
   apply(move: Move): MoveResult {
-    if (this.currentStatus !== 'playing') return { ok: false, reason: 'empty' };
+    return this.applyAt(move, this.elapsedMs());
+  }
+
+  private applyAt(move: Move, atMs: number): MoveResult {
+    if (!this.isPlayable) return { ok: false, reason: 'empty' };
     const result = applyMove(this.currentBoard, move);
     if (!result.ok) return result;
     this.history.push({ board: this.currentBoard, score: this.scoreState });
-    const scored = scorePair(this.scoreState, this.mode, this.elapsedMs(), move.type === 'slide');
+    const scored = scorePair(this.scoreState, this.mode, atMs, move.type === 'slide');
     this.scoreState = scored.state;
     this.lastPair = scored.pair;
-    this.actionList.push(move);
+    this.record(move, atMs);
     this.stats = {
       ...this.stats,
       pairs: this.stats.pairs + 1,
@@ -194,7 +250,7 @@ export class GameSession {
   // -------------------------------------------------------------------------------------------
 
   canHint(): boolean {
-    return this.currentStatus === 'playing' && (this.hintIsShown() || allows(this.hintsLeftCount));
+    return this.isPlayable && (this.hintIsShown() || allows(this.hintsLeftCount));
   }
 
   /**
@@ -203,7 +259,7 @@ export class GameSession {
    * no hay ningún par.
    */
   hint(): Move | null {
-    if (this.currentStatus !== 'playing') return null;
+    if (!this.isPlayable) return null;
     if (this.shownHint && this.hintIsShown()) return this.shownHint.move;
     if (!allows(this.hintsLeftCount)) return null;
     const move = findHint(this.currentBoard, { maxNodes: HINT_SOLVER_NODES });
@@ -216,37 +272,47 @@ export class GameSession {
 
   /** ¿Se puede barajar? Las automáticas de Relajado no gastan barajadas. */
   canShuffle(auto = false): boolean {
-    if (this.currentStatus === 'won') return false;
+    if (this.currentStatus === 'won' || this.timeUp) return false;
     return auto ? this.rules.autoShuffle : allows(this.shufflesLeftCount);
   }
 
   /** Baraja las fichas que quedan (GDD §3.6). `auto`: barajada gratuita de Relajado al bloquearse. */
   shuffle(auto = false): ShuffleResult | null {
     if (!this.canShuffle(auto)) return null;
+    return this.shuffleAt(auto, this.elapsedMs());
+  }
+
+  private shuffleAt(auto: boolean, atMs: number): ShuffleResult {
     const result = shuffleBoard(this.currentBoard, shuffleSeed(this.spec.seed, this.shuffleCount));
     this.shuffleCount++;
     if (!auto) this.shufflesLeftCount = decrement(this.shufflesLeftCount);
     this.stats = auto
       ? { ...this.stats, autoShuffles: this.stats.autoShuffles + 1 }
       : { ...this.stats, manualShuffles: this.stats.manualShuffles + 1 };
-    this.actionList.push({ type: 'shuffle' });
+    this.record({ type: 'shuffle' }, atMs);
     this.setBoard(result.board);
     return result;
   }
 
   canUndo(): boolean {
-    return this.rules.undo && this.currentStatus !== 'won' && this.history.length > 0;
+    return (
+      this.rules.undo && this.currentStatus !== 'won' && !this.timeUp && this.history.length > 0
+    );
   }
 
   /** Deshace el último par (solo Relajado): vuelve el tablero y los puntos de antes. */
   undo(): { readonly before: Board; readonly board: Board } | null {
     if (!this.canUndo()) return null;
+    return this.undoAt(this.elapsedMs());
+  }
+
+  private undoAt(atMs: number): { readonly before: Board; readonly board: Board } | null {
     const snapshot = this.history.pop();
     if (!snapshot) return null;
     const before = this.currentBoard;
     this.scoreState = snapshot.score;
     this.lastPair = null;
-    this.actionList.push({ type: 'undo' });
+    this.record({ type: 'undo' }, atMs);
     this.stats = { ...this.stats, undos: this.stats.undos + 1 };
     this.setBoard(snapshot.board);
     return { before, board: snapshot.board };
@@ -258,7 +324,7 @@ export class GameSession {
 
   /** Arranca o reanuda el cronómetro (solo mientras se juega). */
   resume(): void {
-    if (this.runningSince === null && this.currentStatus === 'playing') {
+    if (this.runningSince === null && this.isPlayable) {
       this.runningSince = this.now();
     }
   }
@@ -273,6 +339,31 @@ export class GameSession {
   /** Tiempo jugado en milisegundos (sin contar pausas). */
   elapsedMs(): number {
     return this.accumulatedMs + (this.runningSince === null ? 0 : this.now() - this.runningSince);
+  }
+
+  /** Tiempo que queda en Experto (ms); `null` sin límite. */
+  timeLeftMs(): number | null {
+    return timeLeftMs(this.timeLimitMs, this.elapsedMs());
+  }
+
+  /** El reloj de Experto está en su último tramo (GDD §5.3: aviso de color y sonido). */
+  isTimeRunningOut(): boolean {
+    return !this.timeUp && isTimeRunningOut(this.timeLimitMs, this.elapsedMs());
+  }
+
+  /**
+   * Comprueba el tiempo límite. Si se agotó mientras se jugaba, para el reloj, marca el tablero
+   * como perdido y devuelve `true` (una sola vez).
+   */
+  checkTimeUp(): boolean {
+    if (this.timeUp || this.currentStatus !== 'playing') return false;
+    if (this.timeLeftMs() !== 0) return false;
+    this.pause();
+    if (this.timeLimitMs !== null) {
+      this.accumulatedMs = Math.min(this.accumulatedMs, this.timeLimitMs);
+    }
+    this.timeUp = true;
+    return true;
   }
 
   /** Lo que le queda a la ventana del combo ahora mismo (ms). */
@@ -291,8 +382,97 @@ export class GameSession {
   }
 
   /** Partida reproducible (`semilla + parámetros + acciones`; plan §4.2). */
-  record(): GameRecord {
+  gameRecord(): GameRecord {
     return createGameRecord(this.spec, this.actionList);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Guardado (GDD §10)
+  // -------------------------------------------------------------------------------------------
+
+  /** Estado para guardar la partida en curso. */
+  snapshot(): SavedGame {
+    return {
+      mode: this.mode,
+      level: this.levelNumber,
+      seed: this.spec.seed,
+      rulesVersion: CORE_RULES_VERSION,
+      generatorVersion: GENERATOR_VERSION,
+      curveVersion: LEVEL_CURVE_VERSION,
+      actions: encodeActions(this.actionList),
+      times: [...this.actionTimes],
+      elapsedMs: Math.round(this.elapsedMs()),
+      hints: this.stats.hints,
+      manualShuffles: this.stats.manualShuffles,
+      autoShuffles: this.stats.autoShuffles,
+      invalidTaps: this.stats.invalidTaps,
+      bounces: this.stats.bounces,
+    };
+  }
+
+  /**
+   * Reconstruye una partida guardada repitiendo sus acciones con sus tiempos (mismos puntos,
+   * combos y deshacer). Devuelve `null` si no se puede reproducir con esta versión del juego (y
+   * entonces se descarta; el progreso del modo no se pierde).
+   */
+  static restore(saved: SavedGame, now?: () => number): GameSession | null {
+    if (
+      saved.rulesVersion !== CORE_RULES_VERSION ||
+      saved.generatorVersion !== GENERATOR_VERSION ||
+      saved.curveVersion !== LEVEL_CURVE_VERSION
+    ) {
+      return null;
+    }
+    let actions: GameAction[];
+    try {
+      actions = decodeActions(saved.actions);
+    } catch {
+      return null;
+    }
+    if (actions.length !== saved.times.length) return null;
+    const session = new GameSession(saved.level, saved.mode, now);
+    if (session.spec.seed !== saved.seed) return null;
+
+    const shuffles = actions.filter((a) => a.type === 'shuffle').length;
+    if (shuffles !== saved.manualShuffles + saved.autoShuffles) return null;
+    for (let i = 0; i < actions.length; i++) {
+      const action = actions[i] as GameAction;
+      const at = saved.times[i] as number;
+      if (action.type === 'shuffle') {
+        if (session.currentStatus === 'won') return null;
+        // El reparto entre manuales y automáticas se fija al final con los contadores guardados.
+        session.shuffleAt(true, at);
+      } else if (action.type === 'undo') {
+        if (!session.undoAt(at)) return null;
+      } else if (session.currentStatus !== 'playing' || !session.applyAt(action, at).ok) {
+        return null;
+      }
+    }
+    if (session.currentStatus === 'won') return null;
+
+    const hints = clampCount(saved.hints);
+    const manual = clampCount(saved.manualShuffles);
+    session.hintsLeftCount = subtract(session.rules.hints, hints);
+    session.shufflesLeftCount = subtract(session.rules.shuffles, manual);
+    session.stats = {
+      ...session.stats,
+      hints,
+      manualShuffles: manual,
+      autoShuffles: clampCount(saved.autoShuffles),
+      invalidTaps: clampCount(saved.invalidTaps),
+      bounces: clampCount(saved.bounces),
+    };
+    session.lastPair = null;
+    session.runningSince = null;
+    session.accumulatedMs = Math.max(0, saved.elapsedMs, saved.times.at(-1) ?? 0);
+    // Si se guardó con el tiempo ya agotado, se marca al comprobarlo.
+    session.checkTimeUp();
+    return session;
+  }
+
+  private record(action: GameAction, atMs: number): void {
+    this.actionList.push(action);
+    this.actionTimes.push(Math.round(atMs));
   }
 
   private setBoard(board: Board): void {
@@ -314,6 +494,14 @@ function allows(allowance: Allowance): boolean {
 
 function decrement(allowance: Allowance): Allowance {
   return allowance === null ? null : Math.max(0, allowance - 1);
+}
+
+function subtract(allowance: Allowance, used: number): Allowance {
+  return allowance === null ? null : Math.max(0, allowance - used);
+}
+
+function clampCount(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 }
 
 /** `mm:ss` para el HUD. */

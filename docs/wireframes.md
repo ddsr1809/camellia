@@ -238,6 +238,11 @@ Notas: la pausa está arriba a la izquierda, lejos de las ayudas. Los contadores
 └──────────────────────────────┘
 ```
 
+> **Fase 5:** implementados el menú (sin reto diario, evento ni barra de trofeos/logros/tienda, que
+> llegan en sus fases), el selector de niveles (pestañas de modo, páginas de 30 niveles, candado,
+> estrellas y marca de completado), las estadísticas, el tutorial de los niveles 1–3 y la ventana
+> "Se acabó el tiempo" de Experto (ADR-0008).
+
 ### 2.12 Tutorial (nivel 1)
 ```
 ┌──────────────────────────────┐

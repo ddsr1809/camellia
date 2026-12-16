@@ -48,6 +48,9 @@ jobs:
       - name: Validación de niveles (10 000, todas las bandas)
         run: pnpm levels:validate
 
+      - name: Validación de la curva (1000 niveles por modo)
+        run: pnpm levels:curve
+
       - name: Assets (nombres, tamaños, presupuesto y licencias)
         run: pnpm assets:check
 

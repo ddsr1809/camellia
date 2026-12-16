@@ -126,6 +126,24 @@ export function timeLimitMs(mode: GameMode, targetMs: number): number | null {
   return factor === null ? null : Math.round(targetMs * factor);
 }
 
+/**
+ * Tiempo que queda en Experto (ms, nunca negativo); `null` si el modo no tiene límite. Cuando
+ * llega a 0 se acaba la partida (GDD §3.5).
+ */
+export function timeLeftMs(limitMs: number | null, usedMs: number): number | null {
+  return limitMs === null ? null : Math.max(0, limitMs - Math.max(0, usedMs));
+}
+
+/** A partir de esta fracción de tiempo restante el reloj de Experto avisa (color y sonido). */
+export const TIME_WARNING_FRACTION = 0.2;
+
+/** ¿Hay que avisar de que se acaba el tiempo? (≤ 20 % del límite o ≤ 10 s). */
+export function isTimeRunningOut(limitMs: number | null, usedMs: number): boolean {
+  const left = timeLeftMs(limitMs, usedMs);
+  if (left === null || limitMs === null || left <= 0) return false;
+  return left <= Math.max(limitMs * TIME_WARNING_FRACTION, 10_000);
+}
+
 /** Bono de tiempo (GDD §5.1): 10 puntos por segundo completo por debajo del objetivo. */
 export function timeBonus(mode: GameMode, targetMs: number, usedMs: number): number {
   if (!MODE_RULES[mode].timeBonus) return 0;

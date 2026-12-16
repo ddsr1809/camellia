@@ -31,7 +31,8 @@ Objetivo: ≥ 85 % completa el tutorial; ≥ 70 % llega al nivel 4.
 
 | Evento | Parámetros | KPI que alimenta |
 |---|---|---|
-| `level_start` | `mode`, `level`, `seed`, `board_w`, `board_h`, `kinds` | Niveles por sesión, abandono |
+| `screen_view` | `screen` (menu/levels/stats), `mode` | Uso de los menús |
+| `level_start` / `level_resume` | `mode`, `level`, `seed`, `band`, `beat` (normal/breather/long), `rows`, `cols`, `kinds`, `target_s` | Niveles por sesión, abandono, partidas retomadas |
 | `level_complete` | `mode`, `level`, `time_s`, `stars`, `score`, `hints`, `shuffles`, `max_combo`, `slides`, `taps` | Dificultad, estrellas |
 | `level_blocked` | `mode`, `level`, `tiles_left`, `action` (shuffle/restart/quit) | Curva de dificultad |
 | `level_fail` | `mode`, `level`, `tiles_left` (solo Experto, sin tiempo) | Dificultad de Experto |
@@ -45,8 +46,8 @@ Objetivo: ≥ 85 % completa el tutorial; ≥ 70 % llega al nivel 4.
 | `postcard_earned` | `event_id`, `index` | Eventos |
 | `ad_offer` / `ad_watched` | `placement`, `type` (rewarded/interstitial) | Monetización |
 | `purchase` | `product_id`, `price`, `currency` | Monetización |
-| `tutorial_step` | `step` | FTUE |
-| `settings_changed` | `key`, `value` | Accesibilidad (qué se usa) |
+| `tutorial_step` | `step` (tap/slide/helpers), `status` (shown/done/skipped), `mode` | FTUE |
+| `settings_changed` | `key`, `value` (también el modo elegido en el menú) | Accesibilidad (qué se usa), modos |
 | `theme_changed` | `tile_set`, `background` | Temas |
 | `backup_export` / `backup_import` | `ok` | Diferenciador frente al original |
 
