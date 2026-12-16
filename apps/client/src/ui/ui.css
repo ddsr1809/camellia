@@ -5,6 +5,7 @@
 
 :root {
   --font-body: 'Atkinson Hyperlegible', 'Nunito', 'Noto Sans', system-ui, sans-serif;
+  --font-numbers: 'Nunito', 'Atkinson Hyperlegible', 'Noto Sans', system-ui, sans-serif;
   --font-size-body: 1.125rem; /* 18 px con la escala por defecto: mínimo de la guía de estilo */
   --radius: 0.75rem; /* 12 dp: botones (guía de estilo §4) */
   --radius-modal: 1.25rem; /* 20 dp: ventanas */
@@ -79,11 +80,25 @@ body {
   color: var(--color-paper);
 }
 
-.hud-level {
+.hud-titles {
   flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.hud-titles p {
   margin: 0;
+}
+
+.hud-level {
   font-weight: 700;
   font-size: 1.25rem;
+}
+
+.hud-score {
+  font-family: var(--font-numbers);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .hud-stats {
@@ -102,6 +117,66 @@ body {
   font-weight: 700;
 }
 
+.hud-time[hidden] {
+  display: none;
+}
+
+/* Ventana del combo (GDD §5.2): etiqueta "Combo x2" y una barra fina que se vacía. */
+.hud-combo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 1.5rem;
+  margin-top: 0.25rem;
+  color: var(--color-paper);
+  font-family: var(--font-numbers);
+  font-weight: 800;
+  visibility: hidden;
+}
+
+.hud-combo.is-active {
+  visibility: visible;
+}
+
+.hud-combo-label:empty {
+  display: none;
+}
+
+.hud-combo-bar {
+  flex: 1;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 25%);
+}
+
+.hud-combo-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-gold);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.hud-combo.is-active .hud-combo-fill {
+  animation: combo-drain var(--combo-ms, 4000ms) linear forwards;
+}
+
+.hud-combo.is-paused .hud-combo-fill {
+  animation-play-state: paused;
+}
+
+@keyframes combo-drain {
+  from {
+    transform: scaleX(var(--combo-start, 1));
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /* Hueco del tablero: lo mide la escena (getBoundingClientRect) para colocar las fichas. */
 .hud-board {
   flex: 1;
@@ -112,8 +187,182 @@ body {
 .hud-bottom {
   display: flex;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 1.5rem;
   min-height: var(--touch);
+}
+
+/* Botones de ayuda (wireframe 2.3): icono grande, texto debajo y contador en una insignia. */
+.helper-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 4.5rem;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-paper);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.helper-btn[hidden] {
+  display: none;
+}
+
+.helper-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2px solid var(--color-wood);
+  border-radius: 50%;
+  background: var(--color-paper);
+  color: var(--color-jade);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 25%);
+  transition: transform 120ms ease-out;
+}
+
+.helper-icon svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.helper-btn:active:not(:disabled) .helper-icon {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.helper-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.helper-btn:disabled .helper-icon {
+  color: var(--color-disabled);
+}
+
+.helper-badge {
+  position: absolute;
+  top: -0.375rem;
+  right: -0.375rem;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.3rem;
+  border: 2px solid var(--color-paper);
+  border-radius: 1rem;
+  background: var(--color-jade);
+  color: var(--color-white);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.helper-badge[hidden] {
+  display: none;
+}
+
+/* Textos flotantes: puntos de cada par y textos de combo (plan §6.5). */
+.hud-effects {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.float-text,
+.combo-text {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-numbers);
+  font-weight: 800;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 rgb(0 0 0 / 35%),
+    0 0 0.5rem rgb(0 0 0 / 25%);
+}
+
+.float-text {
+  color: var(--color-white);
+  font-size: 1.5rem;
+  animation: float-up 800ms cubic-bezier(0.33, 1, 0.68, 1) forwards;
+}
+
+.combo-text {
+  /* Papel con halo dorado: el dorado solo no llega a 3:1 sobre la mesa. */
+  color: var(--color-paper);
+  font-size: 2.5rem; /* texto de combo 40–56 (guía de estilo §3) */
+  text-shadow:
+    0 2px 0 rgb(0 0 0 / 40%),
+    0 0 0.75rem var(--color-gold);
+  animation: combo-pop 1000ms cubic-bezier(0.33, 1, 0.68, 1) forwards;
+}
+
+.combo-text.is-master {
+  font-size: 3.5rem;
+  color: var(--color-hint);
+  animation-duration: 1400ms;
+}
+
+@keyframes float-up {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(-50%, -180%);
+  }
+}
+
+@keyframes combo-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+
+  35% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -70%) scale(1);
+  }
+}
+
+/* Aviso breve (barajado automático). */
+.hud-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 6.5rem);
+  max-width: min(24rem, 90%);
+  margin: 0;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  text-align: center;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  pointer-events: none;
+}
+
+.hud-toast.is-visible {
+  opacity: 1;
 }
 
 .hud-loading {
@@ -238,6 +487,38 @@ button {
   margin: 0 0 1rem;
 }
 
+/* Estrellas de la victoria: caen una a una (wireframe 2.5). */
+.modal-stars {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.star svg {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.star:nth-child(2) svg {
+  width: 4.25rem;
+  height: 4.25rem;
+  margin-top: -0.5rem;
+}
+
+.star.is-earned {
+  animation: star-drop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(200ms + var(--star-index, 0) * 280ms);
+}
+
+@keyframes star-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-1.5rem) scale(1.6);
+  }
+}
+
 .modal-rows {
   margin: 0 0 1.25rem;
 }
@@ -330,5 +611,31 @@ button {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* La barra del combo informa del tiempo: sigue vaciándose a su ritmo. */
+  .hud-combo.is-active .hud-combo-fill {
+    animation-duration: var(--combo-ms, 4000ms) !important;
+  }
+
+  /* Los textos solo aparecen y se desvanecen (guía de estilo §6: fundidos, sin movimiento). */
+  .float-text,
+  .combo-text {
+    animation-name: fade-out !important;
+    animation-duration: 900ms !important;
+  }
+
+  .star.is-earned {
+    animation: none;
+  }
+}
+
+@keyframes fade-out {
+  70% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
   }
 }

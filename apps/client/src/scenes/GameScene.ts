@@ -7,8 +7,10 @@ import {
   getSlideRange,
   getTile,
   listTiles,
+  MAX_COMBO_LEVEL,
   type Move,
   type MoveResult,
+  type PairScore,
   previewSlide,
   sameCell,
   type Tile,
@@ -33,11 +35,31 @@ import {
   type Rect,
 } from '../game/layout';
 import type { GameSession } from '../game/session';
-import { drawPlaceholderTile, drawTileOutline, tileTextureSize } from '../render/placeholderTiles';
+import { drawFx, drawTileHighlight, drawTileShadow, FX_SIZE, type FxName } from '../render/effects';
+import { drawPlaceholderTile, drawTileGlow, tileTextureSize } from '../render/placeholderTiles';
 import { colorNumber, colors } from '../theme';
 
 export type FeedbackEvent =
-  'select' | 'deselect' | 'match' | 'invalid' | 'bounce' | 'snap' | 'win' | 'blocked';
+  | 'select'
+  | 'deselect'
+  | 'match'
+  | 'invalid'
+  | 'bounce'
+  | 'snap'
+  | 'win'
+  | 'blocked'
+  | 'combo'
+  | 'comboMaster';
+
+/** Un par terminó de salir del tablero (para los puntos flotantes y los textos de combo). */
+export interface PairClearedInfo {
+  readonly score: PairScore | null;
+  /** Primera vez que la racha llega al nivel máximo: celebración "Combo Master". */
+  readonly master: boolean;
+  /** Centro del par en píxeles CSS (para colocar el texto en la capa HTML). */
+  readonly x: number;
+  readonly y: number;
+}
 
 type AppliedMove = Extract<MoveResult, { ok: true }>;
 
@@ -50,20 +72,53 @@ export interface GameSceneHooks {
   onInteraction(): void;
   /** Se aplicó un movimiento válido (actualizar HUD). */
   onMove(move: Move, result: AppliedMove): void;
+  /** Terminó la animación de salida de un par. */
+  onPairCleared(info: PairClearedInfo): void;
   /** Terminaron las animaciones y el tablero quedó ganado o bloqueado. */
   onEnd(status: 'won' | 'blocked'): void;
-  /** Sonido y vibración. */
-  feedback(event: FeedbackEvent): void;
+  /** Sonido y vibración. `level`: nivel de combo. */
+  feedback(event: FeedbackEvent, level?: number): void;
 }
 
 /** Duraciones de la guía de estilo §6 (ms). */
 const MICRO_MS = 120;
 const TRANSITION_MS = 250;
 const SLIDE_MS_PER_CELL = 70;
+const SHUFFLE_MS = 420;
+const HINT_PULSE_MS = 600;
+const CELEBRATION_MS = 1100;
 
 const DEPTH_TILE = 0;
 const DEPTH_RAISED = 10_000;
+const DEPTH_HINT = 15_000;
 const DEPTH_OUTLINE = 20_000;
+const DEPTH_FX = 30_000;
+
+/** Escala de la ficha levantada al arrastrar (plan §6.2: "sombra más grande + elevación"). */
+const LIFT_SCALE = 1.04;
+
+const FX_NAMES: readonly FxName[] = [
+  'fx_spark',
+  'fx_star_small',
+  'fx_ring',
+  'fx_burst',
+  'fx_rays',
+  'fx_hint_arrow',
+];
+
+/** Objeto que sigue a una ficha (brillo de pista o sombra de arrastre). */
+interface Follower {
+  readonly object: GameObjects.Image;
+  readonly target: GameObjects.Image;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+interface HintState {
+  readonly move: Move;
+  readonly followers: Follower[];
+  readonly statics: GameObjects.Image[];
+}
 
 interface DragState {
   readonly pointerId: number;
@@ -80,9 +135,10 @@ interface DragState {
 }
 
 /**
- * Escena del tablero (greybox de la Fase 3). Dibuja las fichas, gestiona tocar y arrastrar
- * (GDD §3.3–3.4) y anima los cambios. Las reglas viven en `@mahjong/core`; el estado de la
- * partida en `GameSession`. Trabaja en píxeles físicos del canvas (ver `main.ts`).
+ * Escena del tablero. Dibuja las fichas, gestiona tocar y arrastrar (GDD §3.3–3.4), muestra las
+ * ayudas (pista, barajar y deshacer, GDD §3.6) y anima los cambios y los efectos de combo
+ * (GDD §5.2). Las reglas viven en `@mahjong/core`; el estado de la partida en `GameSession`.
+ * Trabaja en píxeles físicos del canvas (ver `main.ts`).
  */
 export class GameScene extends Scene {
   private readonly hooks: GameSceneHooks;
@@ -93,8 +149,15 @@ export class GameScene extends Scene {
   private readonly textureKeys = new Set<string>();
   private selectOutline!: GameObjects.Image;
   private partnerOutline!: GameObjects.Image;
+  private dragShadow!: GameObjects.Image;
   private selectTarget: GameObjects.Image | null = null;
   private partnerTarget: GameObjects.Image | null = null;
+  private shadowTarget: GameObjects.Image | null = null;
+  private sparks: GameObjects.Particles.ParticleEmitter | null = null;
+  private stars: GameObjects.Particles.ParticleEmitter | null = null;
+  private hint: HintState | null = null;
+  /** Nivel de combo del último par que salió (para celebrar solo al llegar al máximo). */
+  private lastComboLevel = 0;
   private selected: Cell | null = null;
   private drag: DragState | null = null;
   private inputEnabled = true;
@@ -110,14 +173,20 @@ export class GameScene extends Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(colors.table);
+    for (const name of FX_NAMES) {
+      if (!this.textures.exists(name)) this.textures.addCanvas(name, drawFx(name));
+    }
     this.selectOutline = this.add
       .image(0, 0, '__DEFAULT')
       .setVisible(false)
+      .setTint(colorNumber('jade'))
       .setDepth(DEPTH_OUTLINE);
     this.partnerOutline = this.add
       .image(0, 0, '__DEFAULT')
       .setVisible(false)
+      .setTint(colorNumber('hint'))
       .setDepth(DEPTH_OUTLINE);
+    this.dragShadow = this.add.image(0, 0, '__DEFAULT').setVisible(false);
 
     this.input.on('pointerdown', (p: Input.Pointer) => this.onPointerDown(p));
     this.input.on('pointermove', (p: Input.Pointer) => this.onPointerMove(p));
@@ -131,6 +200,10 @@ export class GameScene extends Scene {
   override update(): void {
     syncOutline(this.selectOutline, this.selectTarget);
     syncOutline(this.partnerOutline, this.partnerTarget);
+    this.syncDragShadow();
+    for (const f of this.hint?.followers ?? []) {
+      if (f.target.active) f.object.setPosition(f.target.x + f.dx, f.target.y + f.dy);
+    }
   }
 
   // -------------------------------------------------------------------------------------------
@@ -141,7 +214,9 @@ export class GameScene extends Scene {
   setSession(session: GameSession): void {
     this.cancelDrag();
     this.clearSelection();
+    this.clearHint();
     this.pendingPairs = 0;
+    this.lastComboLevel = 0;
     for (const sprite of this.sprites.values()) sprite.destroy();
     this.sprites.clear();
     this.session = session;
@@ -182,6 +257,172 @@ export class GameScene extends Scene {
     }
     this.refreshTextures();
     this.syncSprites(board);
+    const hint = this.hint?.move;
+    if (hint) this.showHint(hint);
+  }
+
+  /** Pista (GDD §3.6): brillo ámbar que late en el par; si es un deslizamiento, flecha y destino. */
+  showHint(move: Move): void {
+    const session = this.session;
+    const layout = this.layout;
+    this.clearHint();
+    if (!session || !layout) return;
+    this.clearSelection();
+    const board = session.board;
+    const targets: GameObjects.Image[] = [];
+    const statics: GameObjects.Image[] = [];
+    const glowKey = this.sizedTexture('tile_glow', drawTileGlow);
+    const hintColor = colorNumber('hint');
+
+    if (move.type === 'tap') {
+      targets.push(...[this.spriteAt(move.a), this.spriteAt(move.b)].filter(isSprite));
+    } else {
+      const v = directionVector(move.dir);
+      const preview = previewSlide(board, move.from, move.dir, move.distance);
+      const dragged = this.spriteAt(move.from);
+      if (dragged) targets.push(dragged);
+      const partner = preview?.partner;
+      if (partner && preview) {
+        // La pareja puede ir dentro del bloque empujado: se busca su celda antes de deslizar.
+        const inBlock = preview.block.find(
+          (cell) =>
+            cell.row + v.dy * move.distance === partner.row &&
+            cell.col + v.dx * move.distance === partner.col,
+        );
+        const sprite = this.spriteAt(inBlock ?? partner);
+        if (sprite) targets.push(sprite);
+      }
+      const from = cellCenter(layout, move.from);
+      const to = cellCenter(layout, {
+        row: move.from.row + v.dy * move.distance,
+        col: move.from.col + v.dx * move.distance,
+      });
+      statics.push(
+        this.add.image(to.x, to.y, glowKey).setTint(hintColor).setAlpha(0.5).setDepth(DEPTH_HINT),
+      );
+      const arrow = this.add
+        .image((from.x + to.x) / 2, (from.y + to.y) / 2, 'fx_hint_arrow')
+        .setTint(hintColor)
+        .setRotation(Math.atan2(v.dy, v.dx))
+        .setScale((layout.tileWidth * 0.8) / FX_SIZE.fx_hint_arrow)
+        .setDepth(DEPTH_HINT + 2);
+      statics.push(arrow);
+      if (!this.reducedMotion) {
+        const pitch = v.dx !== 0 ? layout.pitchX : layout.pitchY;
+        this.tweens.add({
+          targets: arrow,
+          x: arrow.x + v.dx * pitch * 0.25,
+          y: arrow.y + v.dy * pitch * 0.25,
+          duration: HINT_PULSE_MS,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
+    }
+
+    const highlightKey = this.sizedTexture('tile_highlight', drawTileHighlight);
+    const followers: Follower[] = [];
+    for (const target of targets) {
+      const glow = this.add.image(target.x, target.y, glowKey).setTint(hintColor);
+      const shine = this.add.image(target.x, target.y, highlightKey).setAlpha(0.7);
+      glow.setDepth(DEPTH_HINT);
+      shine.setDepth(DEPTH_HINT + 1);
+      followers.push(
+        { object: glow, target, dx: 0, dy: 0 },
+        { object: shine, target, dx: 0, dy: 0 },
+      );
+    }
+    if (!this.reducedMotion && followers.length > 0) {
+      this.tweens.add({
+        targets: followers.map((f) => f.object),
+        alpha: { from: 1, to: 0.35 },
+        duration: HINT_PULSE_MS,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+    this.hint = { move, followers, statics };
+  }
+
+  clearHint(): void {
+    const hint = this.hint;
+    if (!hint) return;
+    this.hint = null;
+    for (const object of [...hint.followers.map((f) => f.object), ...hint.statics]) {
+      this.tweens.killTweensOf(object);
+      object.destroy();
+    }
+  }
+
+  /**
+   * Lleva el tablero al estado actual de la sesión tras barajar o deshacer: las fichas vuelan a su
+   * celda nueva y las que reaparecen (deshacer) entran con un pequeño salto. Devuelve la duración.
+   */
+  transitionToBoard(kind: 'shuffle' | 'undo'): number {
+    const session = this.session;
+    const layout = this.layout;
+    if (!session || !layout) return 0;
+    this.cancelDrag();
+    this.clearSelection();
+    this.clearHint();
+    this.lastComboLevel = 0;
+    const alive = new Set<number>();
+    let longest = 0;
+    let moved = 0;
+    for (const { tile, cell } of listTiles(session.board)) {
+      alive.add(tile.id);
+      const { x, y } = cellCenter(layout, cell);
+      let sprite = this.sprites.get(tile.id);
+      const isNew = !sprite;
+      if (!sprite) {
+        sprite = this.add.image(x, y, this.tileTexture(tile.kind)).setData('kind', tile.kind);
+        this.sprites.set(tile.id, sprite);
+      }
+      this.tweens.killTweensOf(sprite);
+      sprite.clearTint().setDepth(depthFor(layout, cell));
+      if (this.reducedMotion) {
+        sprite.setPosition(x, y).setScale(1).setAlpha(1);
+        continue;
+      }
+      if (isNew) {
+        sprite.setScale(0.6).setAlpha(0);
+        this.tweens.add({
+          targets: sprite,
+          scale: 1,
+          alpha: 1,
+          duration: TRANSITION_MS,
+          ease: 'Back.easeOut',
+        });
+        longest = Math.max(longest, TRANSITION_MS);
+      } else if (sprite.x !== x || sprite.y !== y) {
+        const delay = kind === 'shuffle' ? Math.min(moved * 12, 300) : 0;
+        const duration = kind === 'shuffle' ? SHUFFLE_MS : TRANSITION_MS;
+        sprite.setScale(1).setAlpha(1);
+        this.tweens.add({ targets: sprite, x, y, delay, duration, ease: 'Cubic.easeInOut' });
+        if (kind === 'shuffle') {
+          this.tweens.add({
+            targets: sprite,
+            scale: 1.08,
+            delay,
+            duration: duration / 2,
+            yoyo: true,
+            ease: 'Sine.easeInOut',
+          });
+        }
+        longest = Math.max(longest, delay + duration);
+        moved++;
+      } else {
+        sprite.setScale(1).setAlpha(1);
+      }
+    }
+    for (const [id, sprite] of this.sprites) {
+      if (alive.has(id)) continue;
+      this.sprites.delete(id);
+      sprite.destroy();
+    }
+    return longest;
   }
 
   // -------------------------------------------------------------------------------------------
@@ -196,29 +437,70 @@ export class GameScene extends Scene {
     const old = [...this.textureKeys];
     this.textureKeys.clear();
     this.textureSizeKey = sizeKey;
-    const size = tileTextureSize(layout.tileWidth, layout.tileHeight);
-    this.selectOutline.setTexture(
-      this.addCanvasTexture(`ph-select-${sizeKey}`, () =>
-        drawTileOutline(size, colors.jade, false),
-      ),
-    );
-    this.partnerOutline.setTexture(
-      this.addCanvasTexture(`ph-partner-${sizeKey}`, () =>
-        drawTileOutline(size, colors.hint, true),
-      ),
-    );
+    const glow = this.sizedTexture('tile_glow', drawTileGlow);
+    this.selectOutline.setTexture(glow);
+    this.partnerOutline.setTexture(glow);
+    this.dragShadow.setTexture(this.sizedTexture('tile_shadow', drawTileShadow));
     for (const sprite of this.sprites.values()) {
       sprite.setTexture(this.tileTexture(sprite.getData('kind') as number));
     }
     for (const key of old) if (!this.textureKeys.has(key)) this.textures.remove(key);
+    this.rebuildEmitters(layout);
+  }
+
+  /** Textura del tamaño de ficha actual; la clave lleva el nombre del asset (`tile_glow`…). */
+  private sizedTexture(
+    asset: string,
+    draw: (size: ReturnType<typeof tileTextureSize>) => HTMLCanvasElement,
+  ): string {
+    const layout = this.layout;
+    if (!layout) return '__DEFAULT';
+    return this.addCanvasTexture(`${asset}-${this.textureSizeKey}`, () =>
+      draw(tileTextureSize(layout.tileWidth, layout.tileHeight)),
+    );
+  }
+
+  /** Partículas al emparejar (plan §6.5), a escala de la ficha actual. */
+  private rebuildEmitters(layout: BoardLayout): void {
+    this.sparks?.destroy();
+    this.stars?.destroy();
+    const unit = layout.tileWidth;
+    const gold = colorNumber('gold');
+    this.sparks = this.add
+      .particles(0, 0, 'fx_spark', {
+        emitting: false,
+        lifespan: { min: 350, max: 650 },
+        speed: { min: unit * 1.2, max: unit * 3.2 },
+        angle: { min: 0, max: 360 },
+        rotate: { min: 0, max: 90 },
+        scale: { start: (unit * 0.3) / FX_SIZE.fx_spark, end: 0 },
+        alpha: { start: 1, end: 0 },
+        tint: [gold, colorNumber('hint'), 0xffffff],
+        blendMode: 'ADD',
+      })
+      .setDepth(DEPTH_FX);
+    this.stars = this.add
+      .particles(0, 0, 'fx_star_small', {
+        emitting: false,
+        lifespan: { min: 600, max: 1000 },
+        speed: { min: unit * 2, max: unit * 4.5 },
+        angle: { min: 200, max: 340 },
+        gravityY: unit * 6,
+        rotate: { min: -180, max: 180 },
+        scale: { start: (unit * 0.24) / FX_SIZE.fx_star_small, end: 0.05 },
+        alpha: { start: 1, end: 0 },
+        tint: [gold, 0xffffff],
+      })
+      .setDepth(DEPTH_FX + 1);
   }
 
   private tileTexture(kind: number): string {
     const layout = this.layout;
     if (!layout) return '__DEFAULT';
-    const key = `ph-tile-${kind}-${this.textureSizeKey}`;
+    const design = tileDesign(kind);
+    const key = `${design?.asset ?? `tile_unknown_${kind}`}-${this.textureSizeKey}`;
     return this.addCanvasTexture(key, () =>
-      drawPlaceholderTile(tileDesign(kind), tileTextureSize(layout.tileWidth, layout.tileHeight)),
+      drawPlaceholderTile(design, tileTextureSize(layout.tileWidth, layout.tileHeight)),
     );
   }
 
@@ -350,6 +632,32 @@ export class GameScene extends Scene {
       drag.block.push({ sprite, cell });
     }
     if (this.selected) this.clearSelection();
+    const lifted = drag.block[0]?.sprite;
+    if (lifted && drag.maxDistance > 0) {
+      lifted.setScale(LIFT_SCALE);
+      this.shadowTarget = lifted;
+      this.dragShadow.setDepth(lifted.depth - 0.5);
+    }
+  }
+
+  /** Sombra más grande bajo la ficha arrastrada, desplazada hacia abajo a la derecha. */
+  private syncDragShadow(): void {
+    const target = this.shadowTarget;
+    const layout = this.layout;
+    if (!target || !target.active || !layout) {
+      this.dragShadow.setVisible(false);
+      return;
+    }
+    this.dragShadow
+      .setVisible(true)
+      .setPosition(target.x + layout.tileWidth * 0.05, target.y + layout.tileWidth * 0.09)
+      .setScale(target.scaleX * 1.06);
+  }
+
+  private dropLift(drag: DragState): void {
+    this.shadowTarget = null;
+    const lifted = drag.block[0]?.sprite;
+    if (lifted?.active && lifted.scaleX !== 1) this.tweenScale(lifted, 1);
   }
 
   private placeBlock(drag: DragState, offset: number): void {
@@ -383,6 +691,7 @@ export class GameScene extends Scene {
     if (!drag || p.id !== drag.pointerId) return;
     this.drag = null;
     this.partnerTarget = null;
+    this.dropLift(drag);
     const session = this.session;
     if (!session || !this.inputEnabled) {
       this.returnBlock(drag, false);
@@ -434,6 +743,7 @@ export class GameScene extends Scene {
     if (!drag) return;
     this.drag = null;
     this.partnerTarget = null;
+    this.dropLift(drag);
     this.returnBlock(drag, false);
   }
 
@@ -534,14 +844,14 @@ export class GameScene extends Scene {
   private playMove(move: Move, result: AppliedMove, fromStart: boolean): void {
     const layout = this.layout;
     if (!layout) return;
+    this.clearHint();
     this.hooks.onMove(move, result);
+    const score = this.session?.lastPairScore ?? null;
     const slideMs = this.reducedMotion ? 0 : this.animateShifts(result.shifts, layout, fromStart);
-    const pairSprites = result.pair
-      .map((tile) => this.sprites.get(tile.id))
-      .filter((s): s is GameObjects.Image => !!s);
+    const pairSprites = result.pair.map((tile) => this.sprites.get(tile.id)).filter(isSprite);
     for (const tile of result.pair) this.sprites.delete(tile.id);
     this.pendingPairs++;
-    this.time.delayedCall(slideMs, () => this.animatePairOut(pairSprites));
+    this.time.delayedCall(slideMs, () => this.animatePairOut(pairSprites, score));
   }
 
   /** Desplaza las fichas de un deslizamiento a su celda final. Devuelve la duración en ms. */
@@ -569,8 +879,21 @@ export class GameScene extends Scene {
     return longest;
   }
 
-  private animatePairOut(sprites: GameObjects.Image[]): void {
+  private animatePairOut(sprites: GameObjects.Image[], score: PairScore | null): void {
+    const level = score?.comboLevel ?? 0;
+    const master = level >= MAX_COMBO_LEVEL && this.lastComboLevel < MAX_COMBO_LEVEL;
+    this.lastComboLevel = level;
     this.hooks.feedback('match');
+    if (master) this.hooks.feedback('comboMaster', level);
+    else if (level >= 2) this.hooks.feedback('combo', level);
+
+    const points = sprites.map((s) => ({ x: s.x, y: s.y }));
+    const cx = points.reduce((sum, p) => sum + p.x, 0) / Math.max(1, points.length);
+    const cy = points.reduce((sum, p) => sum + p.y, 0) / Math.max(1, points.length);
+    const dpr = 1 / this.scale.zoom;
+    this.hooks.onPairCleared({ score, master, x: cx / dpr, y: cy / dpr });
+    if (!this.reducedMotion) this.burst(points, level, master);
+
     const done = (): void => {
       this.pendingPairs = Math.max(0, this.pendingPairs - 1);
       this.checkEnd();
@@ -592,6 +915,77 @@ export class GameScene extends Scene {
         done();
       },
     });
+  }
+
+  /** Efectos al emparejar (plan §6.5): anillo y chispas; estrellas desde x2 de combo. */
+  private burst(points: readonly { x: number; y: number }[], level: number, master: boolean): void {
+    const layout = this.layout;
+    if (!layout) return;
+    const gold = colorNumber('gold');
+    const ringScale = (layout.tileWidth * 1.3) / FX_SIZE.fx_ring;
+    for (const { x, y } of points) {
+      const ring = this.add.image(x, y, 'fx_ring').setTint(gold).setDepth(DEPTH_FX);
+      ring.setScale(ringScale * 0.3);
+      this.tweens.add({
+        targets: ring,
+        scale: ringScale,
+        alpha: { from: 0.9, to: 0 },
+        duration: 380,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ring.destroy(),
+      });
+      this.sparks?.explode(5 + level * 2, x, y);
+    }
+    if (level >= 3 && points.length > 0) {
+      const mid = points[0] as { x: number; y: number };
+      this.stars?.explode(level * 2, mid.x, mid.y);
+    }
+    if (master) this.celebrate();
+  }
+
+  /** "Combo Master" (GDD §5.2): rayos girando, destello y lluvia de estrellas sobre el tablero. */
+  private celebrate(): void {
+    const layout = this.layout;
+    if (!layout) return;
+    const { x, y, width, height } = layout.bounds;
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const span = Math.max(width, height);
+    const rays = this.add
+      .image(cx, cy, 'fx_rays')
+      .setTint(colorNumber('gold'))
+      .setDepth(DEPTH_FX - 1)
+      .setAlpha(0)
+      .setScale((span * 0.4) / FX_SIZE.fx_rays);
+    this.tweens.add({
+      targets: rays,
+      scale: (span * 1.1) / FX_SIZE.fx_rays,
+      angle: 60,
+      duration: CELEBRATION_MS,
+      ease: 'Cubic.easeOut',
+      onComplete: () => rays.destroy(),
+    });
+    this.tweens.add({
+      targets: rays,
+      alpha: 0.75,
+      duration: CELEBRATION_MS / 2,
+      yoyo: true,
+      ease: 'Sine.easeInOut',
+    });
+    const flash = this.add
+      .image(cx, cy, 'fx_burst')
+      .setTint(colorNumber('hint'))
+      .setDepth(DEPTH_FX - 1)
+      .setScale((span * 0.2) / FX_SIZE.fx_burst);
+    this.tweens.add({
+      targets: flash,
+      scale: (span * 0.9) / FX_SIZE.fx_burst,
+      alpha: { from: 0.8, to: 0 },
+      duration: CELEBRATION_MS * 0.6,
+      ease: 'Cubic.easeOut',
+      onComplete: () => flash.destroy(),
+    });
+    this.stars?.explode(24, cx, cy);
   }
 
   private checkEnd(): void {
@@ -659,6 +1053,10 @@ export class GameScene extends Scene {
 /** Las fichas de filas inferiores se dibujan encima (la sombra cae hacia abajo a la derecha). */
 function depthFor(layout: BoardLayout, cell: Cell): number {
   return DEPTH_TILE + cell.row * layout.cols + cell.col;
+}
+
+function isSprite(sprite: GameObjects.Image | null | undefined): sprite is GameObjects.Image {
+  return !!sprite;
 }
 
 function syncOutline(outline: GameObjects.Image, target: GameObjects.Image | null): void {

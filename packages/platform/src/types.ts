@@ -113,6 +113,7 @@ export type AnalyticsEventName =
   | 'level_quit'
   | 'hint_used'
   | 'shuffle_used'
+  | 'undo_used'
   | 'combo_reached'
   | 'daily_start'
   | 'daily_complete'

@@ -105,7 +105,7 @@ Dos celdas están en **línea libre** si están en la **misma fila o la misma co
 | **Deshacer** | Revierte el último par | Ilimitado | No | No |
 | Ayudas extra | Anuncio con recompensa o monedas | — | Sí | Sí |
 
-[AJUSTAR] cantidades tras la beta.
+[AJUSTAR] cantidades tras la beta. **Implementado en la Fase 4** (ADR-0007): los valores viven en `MODE_RULES` de `@mahjong/core`. Pedir otra vez la pista sobre el mismo tablero no gasta otra.
 
 ---
 
@@ -147,7 +147,7 @@ Dos celdas están en **línea libre** si están en la **misma fila o la misma co
 | Normal | Tiempo ≤ objetivo | Tiempo ≤ 1,5 × objetivo | Completado |
 | Experto | ≥ 50 % del tiempo restante | ≥ 20 % | Completado |
 
-El **tiempo objetivo** lo calcula el generador a partir del número de pares y de la dificultad (≈ 3–6 s por par) [AJUSTAR].
+El **tiempo objetivo** se calcula a partir del número de pares y de la dificultad del generador: 3–6 s por par, redondeado a múltiplos de 5 s (`targetTimeMs`) [AJUSTAR]. El **tiempo límite de Experto** es 2 × el objetivo. En Relajado cuentan como ayudas las pistas y las barajadas manuales; deshacer y el barajado automático no (D8). Implementado en la Fase 4 (ADR-0007).
 
 ---
 
@@ -278,3 +278,4 @@ Cuentas, nube, rankings, torneos, multijugador (Etapa D); iOS (Etapa C); web/esc
 | D5 | ¿Progreso separado por modo? | Sí | Validar con el original |
 | D6 | Alternativa por toques al deslizar | **Implementada en la Fase 3:** tocar la ficha y después una celda vacía de su fila o columna (ADR-0006). Pendiente de validar con usuarios | Fase 3 (prueba con usuarios) |
 | D7 | Banner en el menú | No al lanzar | Fase 9 |
+| D8 | ¿Deshacer cuenta como ayuda para las estrellas de Relajado? | No (solo pistas y barajar manual). Implementado así en la Fase 4 | Validar en la beta |

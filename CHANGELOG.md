@@ -6,6 +6,35 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ## [Sin publicar]
 
 ### Añadido
+- **Fase 4 — Ayudas, combos y puntuación**:
+  - `@mahjong/core`: modos Relajado, Normal y Experto (`MODE_RULES`: pistas, barajadas, barajado
+    automático, deshacer, ventana de combo, reloj y estrellas); puntuación pura (100 por par, +20 %
+    deslizando, multiplicador de combo x1–x3, bono de tiempo, tiempo objetivo y límite, estrellas
+    1–3); `shuffleBoard` determinista que no deja el tablero bloqueado; `GameAction` con barajar y
+    deshacer, `replayActions`, `encodeActions`/`decodeActions` y `shuffleSeed` (los registros
+    anteriores siguen siendo válidos).
+  - Pista: brillo ámbar que late en el par y, si es un deslizamiento, flecha y celda de destino.
+    Repetirla sobre el mismo tablero no gasta otra.
+  - Barajar desde la barra de ayudas o la ventana de bloqueo («Barajar (n gratis)»), con las
+    fichas volando a su sitio; automático y con aviso breve en Relajado.
+  - Deshacer en Relajado: vuelven el par, las fichas desplazadas y los puntos.
+  - Combos: barra de la ventana bajo el HUD, «Combo x2», textos «¡Bien!», «¡Genial!»,
+    «¡Increíble!» y «Combo Master» con rayos, destello y lluvia de estrellas; puntos flotantes.
+  - Puntos en el HUD y victoria con estrellas que caen, puntos, bono de tiempo, tiempo y mejor
+    combo.
+  - Sombra más grande y elevación de la ficha al arrastrar.
+  - Assets: iconos propios en SVG (pausa, pista, barajar, deshacer, estrella llena y vacía);
+    `tile_glow`, `tile_shadow`, `tile_highlight` y `fx_*` dibujados por código; sonidos de
+    emparejar (3 variantes), combo, Combo Master, pista, barajar, deshacer y estrellas.
+  - Consejo del nivel 3 (pista y barajar), `?mode=` en la URL y eventos `hint_used`,
+    `shuffle_used`, `undo_used` y `combo_reached`.
+  - ADR 0007.
+
+### Cambiado
+- «Reiniciar» pasa de la barra inferior a la pausa; la barra inferior es para las ayudas.
+- La ventana de victoria muestra puntos y mejor combo en lugar de parejas y deslizamientos.
+
+### Añadido (fases anteriores)
 - **Fase 3 — Prototipo jugable (greybox)** (`apps/client`):
   - Escena de juego con Phaser 4: tocar para seleccionar y emparejar, arrastrar con vista previa
     de la pareja, ajuste a la cuadrícula y rebote; resistencia cuando no hay sitio.

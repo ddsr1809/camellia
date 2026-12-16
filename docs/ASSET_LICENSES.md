@@ -21,3 +21,5 @@ retocarlo a mano y no usarlo para el logo ni la marca.
 | Archivo o patrón | Autor | Fuente / URL | Licencia | Atribución | Fecha | Notas |
 |---|---|---|---|---|---|---|
 | `apps/client/android/app/src/main/res/**` | Ionic (plantilla de Capacitor) | https://github.com/ionic-team/capacitor | MIT | No | 2026-12-16 | Iconos y splash por defecto del APK de depuración. Se sustituyen con `pnpm icons` en la Fase 8 |
+| `ui_icon_*` | ddsr1809 | `art-source/ui/` (dibujado a mano en SVG) | Propia | No | 2026-12-16 | Iconos de pausa, pista, barajar y deshacer (Fase 4). Trazo 2,5 a 24 dp, extremos redondeados (guía de estilo §4) |
+| `ui_star_*` | ddsr1809 | `art-source/ui/` (dibujado a mano en SVG) | Propia | No | 2026-12-16 | Estrella llena y vacía de la pantalla de victoria (Fase 4) |

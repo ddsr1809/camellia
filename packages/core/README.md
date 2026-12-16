@@ -23,7 +23,10 @@ Reglas del paquete (las hace cumplir ESLint y su `tsconfig.json`):
 | `generator.ts` | `generateLevel` (construcción inversa + certificado) |
 | `bands.ts` | Bandas de dificultad iniciales del GDD §6 |
 | `rng.ts` | `createRng` (xoshiro128\*\*), `hashString`, `deriveSeed`, `dailySeed` |
-| `replay.ts` | `replay`, `encodeBoard`/`decodeBoard`, `encodeMoves`/`decodeMoves`, `GameRecord` |
+| `replay.ts` | `replay`, `replayActions` (con barajar y deshacer), `encodeBoard`/`decodeBoard`, `encodeMoves`/`encodeActions`, `GameRecord` |
+| `modes.ts` | Modos Relajado, Normal y Experto: `MODE_RULES` (ayudas, combo, tiempo, estrellas) |
+| `scoring.ts` | Puntos por par, combos, tiempo objetivo, bono de tiempo y estrellas (`scorePair`, `finalScore`) |
+| `shuffle.ts` | `shuffleBoard`: barajar sin dejar el tablero bloqueado (determinista) |
 
 ## Uso rápido
 
@@ -53,6 +56,19 @@ import { createGameRecord, replay, replayRecord } from '@mahjong/core';
 const record = createGameRecord({ seed, params }, moves); // JSON serializable
 replayRecord(record).board; // mismo tablero en cliente y servidor
 replay({ seed, params }, moves).status;
+```
+
+Ayudas, puntos y estrellas (Fase 4, ADR-0007):
+
+```ts
+import { finalScore, INITIAL_SCORE, replayActions, scorePair, shuffleBoard, shuffleSeed } from '@mahjong/core';
+
+let score = INITIAL_SCORE;
+score = scorePair(score, 'normal', elapsedMs, /* deslizando */ true).state; // combo incluido
+finalScore(score, { mode: 'normal', timeMs, targetMs, helpers: 0 }); // { total, stars, … }
+
+shuffleBoard(board, shuffleSeed(levelSeed, 0)); // { board, shifts, quality }
+replayActions({ seed, params }, [move, { type: 'shuffle' }, { type: 'undo' }]);
 ```
 
 ## Validación masiva

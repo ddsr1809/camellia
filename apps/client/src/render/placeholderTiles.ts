@@ -117,21 +117,18 @@ export function drawPlaceholderTile(
   return canvas;
 }
 
-/** Contorno de selección (jade) o de pista/pareja (ámbar), del mismo tamaño que la textura de ficha. */
-export function drawTileOutline(
-  size: TileTextureSize,
-  color: string,
-  glow: boolean,
-): HTMLCanvasElement {
+/**
+ * Contorno con brillo (`tile_glow`, plan §6.2), del mismo tamaño que la textura de ficha. Es
+ * blanco: la escena lo tiñe de jade (selección) o de ámbar (pista y pareja al deslizar).
+ */
+export function drawTileGlow(size: TileTextureSize): HTMLCanvasElement {
   const { canvas, ctx } = createCanvas(size.width, size.height);
   const { tileWidth: w, tileHeight: h, padding: p } = size;
   const line = Math.max(3, Math.round(w * 0.065));
   ctx.lineWidth = line;
-  ctx.strokeStyle = color;
-  if (glow) {
-    ctx.shadowColor = color;
-    ctx.shadowBlur = p * 0.9;
-  }
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.shadowColor = '#FFFFFF';
+  ctx.shadowBlur = p * 0.9;
   roundRect(ctx, p - line / 2, p - line / 2, w + line, h + line, w * 0.14);
   ctx.stroke();
   return canvas;

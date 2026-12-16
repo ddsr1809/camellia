@@ -37,8 +37,9 @@ Objetivo: ≥ 85 % completa el tutorial; ≥ 70 % llega al nivel 4.
 | `level_fail` | `mode`, `level`, `tiles_left` (solo Experto, sin tiempo) | Dificultad de Experto |
 | `level_quit` | `mode`, `level`, `tiles_left`, `time_s` | Abandono |
 | `hint_used` | `mode`, `level`, `source` (free/coins/ad) | Uso de pistas |
-| `shuffle_used` | `mode`, `level`, `source` (auto/free/coins/ad) | Uso de barajar |
-| `combo_reached` | `level_of_combo` (2–5), `mode` | Diversión, logros |
+| `shuffle_used` | `mode`, `level`, `source` (auto/free/coins/ad), `quality` | Uso de barajar |
+| `undo_used` | `mode`, `level` (solo Relajado) | Uso de deshacer |
+| `combo_reached` | `level_of_combo` (2–5, una vez por nivel de combo y tablero), `mode` | Diversión, logros |
 | `daily_start` / `daily_complete` | `date`, `is_past_day`, `time_s`, `stars` | Reto diario |
 | `trophy_earned` | `month`, `metal` | Metajuego |
 | `postcard_earned` | `event_id`, `index` | Eventos |

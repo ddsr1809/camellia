@@ -5,7 +5,8 @@
 //   - SVG de tiles/ y ui/       → PNG @2x y @3x            (sharp)
 //   - PNG/JPG de backgrounds/ y postcards/ → WebP @2x y @3x (sharp)
 //   - WAV/FLAC/AIFF de audio/   → M4A/AAC normalizado      (ffmpeg del sistema)
-// Pendiente: empaquetar atlas (Fase 4, cuando haya sprites finales) y optimizar SVG con svgo.
+// Pendiente: empaquetar atlas (Fase 7, cuando haya sprites finales; los efectos de la Fase 4 se
+// dibujan por código, ADR-0007) y optimizar SVG con svgo.
 //
 // Opciones: --force (reexporta aunque el resultado esté al día), --dry-run (solo lista).
 import { spawnSync } from 'node:child_process';

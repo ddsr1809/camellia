@@ -96,15 +96,69 @@ export {
 } from './bands';
 
 export {
+  type ActionFailureReason,
   createGameRecord,
+  decodeActions,
   decodeBoard,
   decodeMoves,
+  encodeActions,
   encodeBoard,
   encodeMoves,
+  type GameAction,
   type GameRecord,
   isRecordCompatible,
   type LevelSpec,
   replay,
+  replayActions,
+  type ReplayActionsOptions,
   replayRecord,
   type ReplayResult,
+  shuffleSeed,
 } from './replay';
+
+export {
+  SHUFFLE_ATTEMPTS,
+  SHUFFLE_SOLVER_NODES,
+  SHUFFLE_TOTAL_NODES,
+  shuffleBoard,
+  type ShuffleOptions,
+  type ShuffleQuality,
+  type ShuffleResult,
+} from './shuffle';
+
+export {
+  DEFAULT_GAME_MODE,
+  GAME_MODES,
+  type GameMode,
+  isGameMode,
+  MODE_RULES,
+  type ModeRules,
+  type StarRule,
+} from './modes';
+
+export {
+  BASE_PAIR_POINTS,
+  COMBO_MULTIPLIERS,
+  comboMultiplier,
+  comboRemainingMs,
+  type ComboState,
+  finalScore,
+  type FinalScore,
+  INITIAL_COMBO,
+  INITIAL_SCORE,
+  MAX_COMBO_LEVEL,
+  nextCombo,
+  pairPoints,
+  type PairScore,
+  scorePair,
+  type ScoreState,
+  SLIDE_BONUS,
+  type Stars,
+  starsFor,
+  type StarsInput,
+  TARGET_SECONDS_PER_PAIR,
+  targetTimeMs,
+  TIME_BONUS_PER_SECOND,
+  timeBonus,
+  timeLimitMs,
+} from './scoring';

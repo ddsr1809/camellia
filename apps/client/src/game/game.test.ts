@@ -1,5 +1,5 @@
 import { EARLY_KIND_POOL } from '@mahjong/content';
-import { replayRecord } from '@mahjong/core';
+import { countTiles, replayRecord, sameLayout } from '@mahjong/core';
 import { describe, expect, it } from 'vitest';
 import {
   alongDirection,
@@ -106,7 +106,7 @@ describe('niveles del prototipo', () => {
 describe('GameSession', () => {
   it('se gana aplicando la solución y el cronómetro no cuenta las pausas', () => {
     let now = 0;
-    const session = new GameSession(1, () => now);
+    const session = new GameSession(1, 'normal', () => now);
     expect(session.status).toBe('playing');
     session.resume();
     now = 5000;
@@ -124,6 +124,9 @@ describe('GameSession', () => {
     expect(session.elapsedMs()).toBe(5000 + session.level.solution.length * 1000);
     // La partida se puede reproducir desde semilla + parámetros + movimientos (plan §4.2).
     expect(replayRecord(session.record()).status).toBe('won');
+    // Cada par suma puntos; 1 s entre pares está dentro de la ventana, así que el combo sube.
+    expect(session.score.points).toBeGreaterThan(session.level.solution.length * 100);
+    expect(session.score.bestCombo).toBe(5);
   });
 
   it('un movimiento no válido no cambia el tablero', () => {
@@ -132,7 +135,73 @@ describe('GameSession', () => {
     const result = session.apply({ type: 'tap', a: { row: 0, col: 0 }, b: { row: 0, col: 0 } });
     expect(result.ok).toBe(false);
     expect(session.board).toBe(before);
-    expect(session.moves).toHaveLength(0);
+    expect(session.actions).toHaveLength(0);
+  });
+
+  it('Normal: 3 pistas; repetir la pista del mismo tablero no gasta otra', () => {
+    const session = new GameSession(4, 'normal');
+    expect(session.hintsLeft).toBe(3);
+    for (let used = 1; used <= 3; used++) {
+      const hint = session.hint();
+      expect(hint).not.toBeNull();
+      expect(session.hint()).toEqual(hint);
+      expect(session.hintsLeft).toBe(3 - used);
+      if (!hint) return;
+      expect(session.apply(hint).ok).toBe(true);
+    }
+    expect(session.status).toBe('playing');
+    expect(session.canHint()).toBe(false);
+    expect(session.hint()).toBeNull();
+    expect(session.counters.hints).toBe(3);
+  });
+
+  it('Normal: una barajada incluida que conserva las fichas y se reproduce', () => {
+    const session = new GameSession(12, 'normal');
+    const tiles = countTiles(session.board);
+    expect(session.canShuffle()).toBe(true);
+    const result = session.shuffle();
+    expect(result).not.toBeNull();
+    expect(countTiles(session.board)).toBe(tiles);
+    expect(session.shufflesLeft).toBe(0);
+    expect(session.canShuffle()).toBe(false);
+    expect(session.canShuffle(true)).toBe(false); // sin barajado automático fuera de Relajado
+    expect(session.canUndo()).toBe(false);
+    expect(sameLayout(replayRecord(session.record()).board, session.board)).toBe(true);
+  });
+
+  it('Relajado: deshacer devuelve el tablero y los puntos de antes', () => {
+    let now = 0;
+    const session = new GameSession(5, 'relaxed', () => now);
+    session.resume();
+    const [first, second] = session.level.solution;
+    if (!first || !second) throw new Error('solución demasiado corta');
+    session.apply(first);
+    const afterFirst = session.board;
+    const pointsAfterFirst = session.score.points;
+    now += 500;
+    session.apply(second);
+    expect(session.canUndo()).toBe(true);
+    const undone = session.undo();
+    expect(undone?.board).toBe(afterFirst);
+    expect(session.board).toBe(afterFirst);
+    expect(session.score.points).toBe(pointsAfterFirst);
+    expect(session.hintsLeft).toBeNull();
+    expect(session.canShuffle(true)).toBe(true);
+    expect(sameLayout(replayRecord(session.record()).board, afterFirst)).toBe(true);
+  });
+
+  it('calcula estrellas y bono de tiempo al ganar', () => {
+    let now = 0;
+    const session = new GameSession(1, 'normal', () => now);
+    session.resume();
+    for (const move of session.level.solution) {
+      now += 1000;
+      session.apply(move);
+    }
+    const result = session.result();
+    expect(result.stars).toBe(3);
+    expect(result.timeBonus).toBeGreaterThan(0);
+    expect(result.total).toBe(result.pairs + result.timeBonus);
   });
 
   it('formatea el tiempo como mm:ss', () => {
