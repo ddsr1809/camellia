@@ -1,7 +1,8 @@
 # @mahjong/core
 
 Lógica del juego en TypeScript puro: reglas, tablero, deslizamiento, solver, generador de niveles,
-RNG con semilla, puntuación y `replay(seed, moves)`.
+RNG con semilla y `replay(seed, moves)`. Las decisiones están en
+[`docs/adr/0005-reglas-solver-y-generador.md`](../../docs/adr/0005-reglas-solver-y-generador.md).
 
 Reglas del paquete (las hace cumplir ESLint y su `tsconfig.json`):
 
@@ -10,4 +11,58 @@ Reglas del paquete (las hace cumplir ESLint y su `tsconfig.json`):
 - **Determinista e inmutable**: nada de `Math.random()` ni `Date.now()` dentro de la lógica; el
   azar y el tiempo entran como parámetros.
 
-El contenido real llega en la **Fase 2** (núcleo de la lógica).
+## Archivos
+
+| Archivo | Contenido |
+|---|---|
+| `types.ts` | `Tile`, `Cell`, `Board`, `Move` (`tap` / `slide`), `MoveResult` |
+| `board.ts` | Crear y consultar tableros (`boardFromKinds`, `getTile`, `countKinds`…) |
+| `grid.ts` | Motor interno de reglas sobre `Int8Array` (no se exporta) |
+| `rules.ts` | `canMatch`, `findMatches`, `findSlideMoves`, `previewSlide`, `applyMove`, `getBoardStatus` |
+| `solver.ts` | `solve` (DFS con memorización) y `findHint` |
+| `generator.ts` | `generateLevel` (construcción inversa + certificado) |
+| `bands.ts` | Bandas de dificultad iniciales del GDD §6 |
+| `rng.ts` | `createRng` (xoshiro128\*\*), `hashString`, `deriveSeed`, `dailySeed` |
+| `replay.ts` | `replay`, `encodeBoard`/`decodeBoard`, `encodeMoves`/`decodeMoves`, `GameRecord` |
+
+## Uso rápido
+
+```ts
+import { applyMove, findHint, generateLevel, getBoardStatus, previewSlide } from '@mahjong/core';
+
+const level = generateLevel({ rows: 7, cols: 6, kinds: 12, density: 0.9, difficulty: 0.4 }, seed);
+let board = level.board;
+
+// Mientras el jugador arrastra: qué se mueve y qué pareja brillaría al soltar.
+const preview = previewSlide(board, { row: 2, col: 1 }, 'right', 2);
+
+// Al soltar o al tocar la segunda ficha.
+const result = applyMove(board, { type: 'slide', from: { row: 2, col: 1 }, dir: 'right', distance: 2 });
+if (result.ok) board = result.board; // result.shifts y result.pair sirven para animar
+else console.info(result.reason); // 'no-pair' = rebota
+
+getBoardStatus(board); // 'playing' | 'blocked' | 'won'
+findHint(board); // primer paso de una solución
+```
+
+Repetición y guardado:
+
+```ts
+import { createGameRecord, replay, replayRecord } from '@mahjong/core';
+
+const record = createGameRecord({ seed, params }, moves); // JSON serializable
+replayRecord(record).board; // mismo tablero en cliente y servidor
+replay({ seed, params }, moves).status;
+```
+
+## Validación masiva
+
+```bash
+pnpm levels:validate                 # 10 000 niveles repartidos en las 4 bandas
+pnpm levels:validate --count 40000   # 10 000 por banda (GDD §9)
+pnpm levels:validate --bands hard --max-nodes 500000
+```
+
+Comprueba en cada nivel las reglas del tablero, que la solución de referencia lo vacía, que el
+solver lo resuelve por su cuenta y que el generador es determinista. Sale con código 1 si algo
+falla. También corre en el CI.

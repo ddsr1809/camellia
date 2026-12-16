@@ -12,3 +12,4 @@ Para crear uno: copiar `0000-plantilla.md` con el siguiente número y un título
 | [0002](0002-monorepo-y-paquetes.md) | Monorepo pnpm con paquetes internos en TypeScript fuente | Aceptada |
 | [0003](0003-capa-de-plataforma.md) | Capa de plataforma con interfaces e implementaciones por plataforma | Aceptada |
 | [0004](0004-assets-y-git-lfs.md) | Pipeline de assets, Git LFS y registro de licencias | Aceptada |
+| [0005](0005-reglas-solver-y-generador.md) | Reglas del núcleo, solver y generador de niveles | Aceptada |

@@ -274,7 +274,7 @@ Cuentas, nube, rankings, torneos, multijugador (Etapa D); iOS (Etapa C); web/esc
 | D1 | Nombre definitivo | Camellia Tiles (ver `naming.md`) | ddsr1809, Fase 0 |
 | D2 | Stack (TS + Phaser 4 + Capacitor) | **Decidido:** registrado en `docs/adr/0001-stack-tecnologico.md` | ddsr1809, Fase 1 |
 | D3 | Arte en casa, por encargo o mixto | Mixto (ver guía de estilo §9) | ddsr1809, Fase 0 |
-| D4 | Desempate de parejas tras deslizar | La más cercana; empate → fila | Validar con el original |
+| D4 | Desempate de parejas tras deslizar | La más cercana; empate → fila. **Implementado así en `core` (ADR-0005)**; se cambia en un solo sitio si el original difiere | Validar con el original |
 | D5 | ¿Progreso separado por modo? | Sí | Validar con el original |
 | D6 | Alternativa por toques al deslizar | Sí, si no complica la UI | Fase 3 (prueba con usuarios) |
 | D7 | Banner en el menú | No al lanzar | Fase 9 |

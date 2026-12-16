@@ -22,6 +22,7 @@
     "assets:build": "node tools/assets/build.mjs",
     "assets:check": "node tools/assets/check.mjs",
     "contrast": "node tools/check-contrast.mjs",
+    "levels:validate": "tsx tools/levels/validate.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm assets:check && pnpm contrast"
   },
   "devDependencies": {
@@ -32,6 +33,7 @@
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
     "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"

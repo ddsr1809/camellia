@@ -45,6 +45,9 @@ jobs:
       - name: Pruebas (Vitest)
         run: pnpm test
 
+      - name: Validación de niveles (10 000, todas las bandas)
+        run: pnpm levels:validate
+
       - name: Assets (nombres, tamaños, presupuesto y licencias)
         run: pnpm assets:check
 
