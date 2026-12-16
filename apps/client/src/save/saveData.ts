@@ -14,6 +14,7 @@ import {
   trophyTier,
   type TrophyTier,
 } from '@mahjong/core';
+import { LOCALES, type Locale } from '@mahjong/content';
 import type { GameSlot, SavedGame } from '../game/session';
 
 /**
@@ -26,19 +27,57 @@ import type { GameSlot, SavedGame } from '../game/session';
  * escriben en cada par (`saveStore.ts`). Compras y eventos se añaden en sus fases subiendo
  * `SAVE_VERSION` con su migración.
  *
- * Historial: v1 (Fase 5) → v2 (Fase 6): se añaden `daily`, `trophies`, `achievements`, `wallet`,
- * `stats.daily` y los ajustes del recordatorio. La migración solo rellena valores por defecto.
+ * Historial:
+ * - v1 (Fase 5) → v2 (Fase 6): se añaden `daily`, `trophies`, `achievements`, `wallet`,
+ *   `stats.daily` y los ajustes del recordatorio.
+ * - v2 → v3 (Fase 7): ajustes de audio (música y volúmenes), idioma, tema, set de fichas, número de
+ *   esquina, tamaños de ficha y de texto y animaciones.
+ * Las migraciones solo rellenan valores por defecto.
  */
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+
+/** Temas del tablero (fondo, tapete, base de ficha y música; `themes.ts`). */
+export const THEME_IDS = ['garden', 'tea', 'night'] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
+
+/** Sets de caras: clásico y alto contraste / números grandes (plan §6.2). */
+export const TILE_SETS = ['classic', 'contrast'] as const;
+export type TileSet = (typeof TILE_SETS)[number];
+
+/** Tres pasos de tamaño (fichas y texto). */
+export const SIZE_STEPS = ['normal', 'large', 'max'] as const;
+export type SizeStep = (typeof SIZE_STEPS)[number];
+
+/** Animaciones: las del sistema (`prefers-reduced-motion`), reducidas o completas. */
+export const MOTION_PREFS = ['system', 'reduced', 'full'] as const;
+export type MotionPref = (typeof MOTION_PREFS)[number];
+
+/** Idioma: el del sistema o uno fijo. */
+export const LANGUAGE_PREFS = ['auto', ...LOCALES] as const;
+export type LanguagePref = 'auto' | Locale;
 
 /** Pasos del tutorial (GDD §6): nivel 1 tocar, nivel 2 deslizar, nivel 3 ayudas. */
 export const TUTORIAL_STEPS = ['tap', 'slide', 'helpers'] as const;
 export type TutorialStep = (typeof TUTORIAL_STEPS)[number];
 
 export interface Settings {
+  /** Efectos de sonido. */
   readonly sound: boolean;
+  /** Volumen de los efectos, 0–100. */
+  readonly soundVolume: number;
+  readonly music: boolean;
+  /** Volumen de la música, 0–100. */
+  readonly musicVolume: number;
   readonly vibration: boolean;
+  readonly language: LanguagePref;
+  readonly theme: ThemeId;
+  readonly tileSet: TileSet;
+  /** Número de esquina en las fichas del set clásico (guía de estilo §5). */
+  readonly cornerNumbers: boolean;
+  readonly tileSize: SizeStep;
+  readonly textSize: SizeStep;
+  readonly motion: MotionPref;
   /** Último modo elegido en el menú (GDD §4: se recuerda). */
   readonly mode: GameMode;
   /** Notificación local diaria "Tu reto de hoy está listo" (GDD §8.1: desactivada por defecto). */
@@ -132,7 +171,17 @@ export interface SaveData {
 
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
+  soundVolume: 80,
+  music: true,
+  musicVolume: 50,
   vibration: true,
+  language: 'auto',
+  theme: 'garden',
+  tileSet: 'classic',
+  cornerNumbers: true,
+  tileSize: 'normal',
+  textSize: 'normal',
+  motion: 'system',
   mode: DEFAULT_GAME_MODE,
   dailyReminder: false,
   reminderOffered: false,
@@ -216,8 +265,8 @@ export function parseSaveData(raw: unknown, nowIso: string): SaveData | null {
     // lo que se entiende. El original queda en `save.prev` al primer guardado (saveStore.ts).
     console.warn(`[guardado] versión ${raw.version} > ${SAVE_VERSION}: lectura parcial`);
   }
-  // v1 → v2: los campos nuevos no existen y se leen con su valor por defecto. Las migraciones
-  // que cambien la forma de un campo irán aquí: `if (raw.version === 2) raw = migrateV2toV3(raw)`.
+  // v1 → v2 → v3: los campos nuevos no existen y se leen con su valor por defecto. Las migraciones
+  // que cambien la forma de un campo irán aquí: `if (raw.version === 3) raw = migrateV3toV4(raw)`.
   return sanitize(raw, nowIso);
 }
 
@@ -233,7 +282,17 @@ function sanitize(raw: Record<string, unknown>, nowIso: string): SaveData {
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso,
     settings: {
       sound: bool(settings.sound, DEFAULT_SETTINGS.sound),
+      soundVolume: percent(settings.soundVolume, DEFAULT_SETTINGS.soundVolume),
+      music: bool(settings.music, DEFAULT_SETTINGS.music),
+      musicVolume: percent(settings.musicVolume, DEFAULT_SETTINGS.musicVolume),
       vibration: bool(settings.vibration, DEFAULT_SETTINGS.vibration),
+      language: oneOf(LANGUAGE_PREFS, settings.language, DEFAULT_SETTINGS.language),
+      theme: oneOf(THEME_IDS, settings.theme, DEFAULT_SETTINGS.theme),
+      tileSet: oneOf(TILE_SETS, settings.tileSet, DEFAULT_SETTINGS.tileSet),
+      cornerNumbers: bool(settings.cornerNumbers, DEFAULT_SETTINGS.cornerNumbers),
+      tileSize: oneOf(SIZE_STEPS, settings.tileSize, DEFAULT_SETTINGS.tileSize),
+      textSize: oneOf(SIZE_STEPS, settings.textSize, DEFAULT_SETTINGS.textSize),
+      motion: oneOf(MOTION_PREFS, settings.motion, DEFAULT_SETTINGS.motion),
       mode: isGameMode(settings.mode) ? settings.mode : DEFAULT_SETTINGS.mode,
       dailyReminder: bool(settings.dailyReminder, DEFAULT_SETTINGS.dailyReminder),
       reminderOffered: bool(settings.reminderOffered, DEFAULT_SETTINGS.reminderOffered),
@@ -441,6 +500,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
+}
+
+/** Porcentaje entero 0–100. */
+function percent(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.min(100, Math.max(0, value)))
+    : fallback;
+}
+
+function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
+  return typeof value === 'string' && (options as readonly string[]).includes(value)
+    ? (value as T)
+    : fallback;
 }
 
 function count(value: unknown): number {

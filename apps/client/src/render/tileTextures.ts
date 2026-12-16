@@ -1,13 +1,14 @@
-import type { TileDesign } from '@mahjong/content';
-import { colors } from '../theme';
+import type { TileDesign, TileFamily } from '@mahjong/content';
+import type { TileSet } from '../save/saveData';
+import { type ColorName, colors } from '../theme';
 
 /**
- * Fichas **placeholder** de la Fase 3 (plan §7, Fase 3: "rectángulos con letras"). Se dibujan por
- * código en un canvas 2D al tamaño exacto de la ficha en pantalla, así se ven nítidas en cualquier
- * densidad y no hace falta ningún archivo ni licencia. En la Fase 7 las sustituyen los atlas del
- * arte final (`tile_*`), con la misma interfaz: una textura por tipo y otra para cada brillo.
+ * Texturas de las fichas (plan §6.2): base con volumen (cara + canto + sombra), cara del set
+ * elegido y número de esquina opcional. Se dibujan en un canvas 2D al tamaño exacto de la ficha en
+ * pantalla, así se ven nítidas en cualquier densidad (ADR-0006 y ADR-0010).
  *
- * Cada familia tiene una forma distinta, así nada se distingue solo por color (guía de estilo §2.5).
+ * La cara es el SVG final (`tileArt.ts`); mientras no está decodificada (o si falla) se dibuja el
+ * símbolo de respaldo de la Fase 3, que distingue cada familia por su forma.
  */
 
 /** Margen alrededor de la ficha dentro de la textura, para la sombra y el brillo (fracción del ancho). */
@@ -35,7 +36,66 @@ export function tileTextureSize(tileWidth: number, tileHeight: number): TileText
   };
 }
 
-const FONT_STACK = "'Atkinson Hyperlegible', 'Nunito', 'Noto Sans', system-ui, sans-serif";
+/** Bases de ficha (plan §6.2): marfil clásico y oscura (tema noche). */
+export type TileBaseId = 'ivory' | 'ebony';
+
+export interface TileBase {
+  /** Color de la cara (sustituye al marfil de los SVG). */
+  readonly face: ColorName;
+  /** Canto: arriba y abajo del degradado. */
+  readonly edge: ColorName;
+  readonly edgeShade: ColorName;
+  /** Opacidad del contorno fino de la cara. */
+  readonly outline: number;
+  /** Opacidad de la sombra sobre la mesa. */
+  readonly shadow: number;
+}
+
+export const TILE_BASES: Readonly<Record<TileBaseId, TileBase>> = {
+  ivory: {
+    face: 'tileFace',
+    edge: 'tileEdge',
+    edgeShade: 'tileEdgeShade',
+    outline: 0.14,
+    shadow: 0.3,
+  },
+  ebony: {
+    face: 'nightTileFace',
+    edge: 'ebonyEdge',
+    edgeShade: 'ebonyShade',
+    outline: 0.3,
+    shadow: 0.5,
+  },
+};
+
+/** Fondo de la cara por familia en el set de alto contraste (guía de estilo §2.5). */
+const CONTRAST_FACE: Readonly<Record<TileFamily, ColorName>> = {
+  dots: 'hcDots',
+  bamboo: 'hcBamboo',
+  characters: 'hcCharacters',
+  wind: 'hcWind',
+  dragon: 'hcDragon',
+  flower: 'hcFlower',
+  season: 'hcSeason',
+};
+
+export interface TileStyle {
+  readonly base: TileBaseId;
+  readonly set: TileSet;
+  /** Número (o letra) de esquina del set clásico (guía de estilo §5). */
+  readonly cornerNumbers: boolean;
+  /** Letras de los vientos en el idioma del jugador (Este, Sur, Oeste, Norte). */
+  readonly windLetters: readonly string[];
+  /** Escala del símbolo dentro de la cara (1 = normal; más para "fichas grandes"). */
+  readonly symbolScale: number;
+}
+
+/** Color con el que se decodifican las caras de un estilo (el de la cara de su base). */
+export function faceColorOf(style: TileStyle): string {
+  return colors[TILE_BASES[style.base].face];
+}
+
+const FONT_STACK = "'Nunito', 'Atkinson Hyperlegible Next', 'Noto Sans', system-ui, sans-serif";
 
 const SUIT_COLOR: Partial<Record<TileDesign['family'], string>> = {
   dots: colors.symbolBlue,
@@ -73,35 +133,55 @@ function roundRect(
 /** Canto (parte inferior y derecha) en fracción del alto: guía de estilo §4 (8–10 %). */
 const EDGE_RATIO = 0.085;
 
-/** Dibuja una ficha placeholder completa (sombra, canto, cara y símbolo). */
-export function drawPlaceholderTile(
+/** Zona de la cara que ocupa el símbolo a escala 1 (el SVG lleva ya su propio margen). */
+const FACE_INSET = 0.035;
+
+/**
+ * Dibuja una ficha completa: sombra, canto, cara (o el fondo de color del alto contraste),
+ * símbolo y número de esquina. `face`: imagen del SVG final, o `null` para el símbolo de respaldo.
+ */
+export function drawTile(
   design: TileDesign | undefined,
   size: TileTextureSize,
+  style: TileStyle,
+  face: HTMLImageElement | null,
 ): HTMLCanvasElement {
   const { canvas, ctx } = createCanvas(size.width, size.height);
   const { tileWidth: w, tileHeight: h, padding: p } = size;
+  const base = TILE_BASES[style.base];
   const radius = w * 0.1;
   const edge = Math.max(2, Math.round(h * EDGE_RATIO));
 
-  // Sombra suave hacia abajo a la derecha (luz arriba a la izquierda).
+  // Sombra suave hacia abajo a la derecha (luz arriba a la izquierda) y canto con degradado.
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+  ctx.shadowColor = `rgba(0, 0, 0, ${base.shadow})`;
   ctx.shadowBlur = w * 0.08;
   ctx.shadowOffsetX = w * 0.03;
   ctx.shadowOffsetY = w * 0.05;
-  ctx.fillStyle = colors.tileEdge;
+  const side = ctx.createLinearGradient(p, p, p + w, p + h);
+  side.addColorStop(0, colors[base.edge]);
+  side.addColorStop(1, colors[base.edgeShade]);
+  ctx.fillStyle = side;
   roundRect(ctx, p, p, w, h, radius);
   ctx.fill();
   ctx.restore();
 
-  // Cara.
+  // Cara: color de la base o fondo por familia en alto contraste, con un brillo muy suave.
   const fw = w - edge;
   const fh = h - edge;
-  ctx.fillStyle = colors.tileFace;
+  const faceColor =
+    style.set === 'contrast' && design ? colors[CONTRAST_FACE[design.family]] : colors[base.face];
+  ctx.fillStyle = faceColor;
+  roundRect(ctx, p, p, fw, fh, radius);
+  ctx.fill();
+  const sheen = ctx.createLinearGradient(p, p, p + fw * 0.6, p + fh);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+  sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = sheen;
   roundRect(ctx, p, p, fw, fh, radius);
   ctx.fill();
   ctx.lineWidth = Math.max(1, w * 0.012);
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
+  ctx.strokeStyle = `rgba(0, 0, 0, ${base.outline})`;
   roundRect(
     ctx,
     p + ctx.lineWidth / 2,
@@ -112,9 +192,68 @@ export function drawPlaceholderTile(
   );
   ctx.stroke();
 
-  if (design) drawSymbol(ctx, design, p, p, fw, fh);
-  else drawUnknown(ctx, p, p, fw, fh);
+  // Símbolo, recortado a la cara (con "fichas grandes" el símbolo crece hasta el borde).
+  ctx.save();
+  roundRect(ctx, p, p, fw, fh, radius);
+  ctx.clip();
+  const corner =
+    !!design && style.cornerNumbers && style.set === 'classic' && hasCornerNumber(design);
+  if (design && face) {
+    // Con número de esquina, el símbolo se reduce un poco y baja hacia la derecha para no quedar
+    // tapado por el círculo del número.
+    const scale = style.symbolScale * (corner ? 0.92 : 1);
+    const boxW = fw * (1 - FACE_INSET * 2) * scale;
+    const boxH = fh * (1 - FACE_INSET * 2) * scale;
+    // La cara conserva su proporción 4:5 dentro de la caja.
+    const fit = Math.min(boxW / 80, boxH / 100);
+    const dw = 80 * fit;
+    const dh = 100 * fit;
+    const shiftX = corner ? fw * 0.035 : 0;
+    const shiftY = corner ? fh * 0.035 : 0;
+    ctx.drawImage(face, p + (fw - dw) / 2 + shiftX, p + (fh - dh) / 2 + shiftY, dw, dh);
+  } else if (design) {
+    drawSymbol(ctx, design, p, p, fw, fh);
+  } else {
+    drawUnknown(ctx, p, p, fw, fh);
+  }
+  ctx.restore();
+
+  if (design && corner) {
+    const label =
+      design.family === 'wind' ? (style.windLetters[design.rank - 1] ?? '') : String(design.rank);
+    drawCornerBadge(ctx, label, p, p, fh, colors[base.face]);
+  }
   return canvas;
+}
+
+/** Los dragones no llevan número (no tienen orden); el resto sí. */
+function hasCornerNumber(design: TileDesign): boolean {
+  return design.family !== 'dragon';
+}
+
+/**
+ * Número de esquina (guía de estilo §5): Nunito ExtraBold sobre un círculo de la cara. En los
+ * vientos es la letra del punto cardinal en el idioma del jugador (no va dentro de la imagen).
+ */
+function drawCornerBadge(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  x: number,
+  y: number,
+  h: number,
+  face: string,
+): void {
+  const r = h * 0.11;
+  const cx = x + r * 1.05;
+  const cy = y + r * 1.05;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = face;
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, h * 0.012);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.stroke();
+  drawText(ctx, label, cx, cy + h * 0.008, h * 0.19, colors.symbolBlack);
 }
 
 /**
@@ -134,6 +273,7 @@ export function drawTileGlow(size: TileTextureSize): HTMLCanvasElement {
   return canvas;
 }
 
+/** Símbolo de respaldo (Fase 3): forma distinta por familia, sin depender del arte final. */
 function drawSymbol(
   ctx: CanvasRenderingContext2D,
   design: TileDesign,
@@ -162,11 +302,9 @@ function drawSymbol(
       break;
     case 'flower':
       drawFlower(ctx, design.rank + 3, cx, cy + h * 0.06, unit * 0.3, colors.symbolRed);
-      drawCornerRank(ctx, design.rank, x, y, h);
       break;
     case 'season':
       drawStar(ctx, design.rank + 3, cx, cy + h * 0.06, unit * 0.34, colors.symbolBlue);
-      drawCornerRank(ctx, design.rank, x, y, h);
       break;
   }
 }
@@ -184,17 +322,6 @@ function drawText(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y);
-}
-
-/** Número pequeño de esquina (guía de estilo §5), arriba a la izquierda. */
-function drawCornerRank(
-  ctx: CanvasRenderingContext2D,
-  rank: number,
-  x: number,
-  y: number,
-  h: number,
-): void {
-  drawText(ctx, String(rank), x + h * 0.16, y + h * 0.15, h * 0.2, colors.ink);
 }
 
 function drawFamilyMark(

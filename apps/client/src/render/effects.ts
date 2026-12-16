@@ -1,16 +1,22 @@
-import type { TileTextureSize } from './placeholderTiles';
+import type { TileTextureSize } from './tileTextures';
 
 /**
- * Texturas **placeholder** de los efectos de la Fase 4 (plan §6.2 y §6.5), dibujadas por código en
- * un canvas 2D. Son blancas para teñirlas con `setTint` (así una sola textura sirve para la
- * selección jade, la pista ámbar o las chispas doradas, igual que hará el arte final). La clave de
- * cada textura es el nombre del asset definitivo: en la Fase 7 se cargan los PNG del atlas con
- * esos mismos nombres y la escena no cambia.
+ * Texturas de los efectos (plan §6.2 y §6.5), dibujadas por código en un canvas 2D al arrancar
+ * (ADR-0007 y ADR-0010: pesan 0 bytes de descarga y no hace falta atlas). Son blancas para teñirlas
+ * con `setTint`: una sola textura sirve para la selección jade, la pista ámbar o las chispas
+ * doradas. La clave de cada textura es su nombre de asset (`fx_*`).
  */
 
 /** Efectos de tamaño fijo (independientes del tamaño de ficha); la escena los escala. */
 export type FxName =
-  'fx_spark' | 'fx_star_small' | 'fx_ring' | 'fx_burst' | 'fx_rays' | 'fx_hint_arrow';
+  | 'fx_spark'
+  | 'fx_star_small'
+  | 'fx_ring'
+  | 'fx_burst'
+  | 'fx_rays'
+  | 'fx_hint_arrow'
+  | 'fx_trail'
+  | 'fx_confetti';
 
 /** Lado en píxeles de cada textura de efecto. */
 export const FX_SIZE: Readonly<Record<FxName, number>> = {
@@ -20,7 +26,13 @@ export const FX_SIZE: Readonly<Record<FxName, number>> = {
   fx_burst: 256,
   fx_rays: 512,
   fx_hint_arrow: 128,
+  fx_trail: 64,
+  // Tira de 6 piezas de confeti de 48 px (ver `CONFETTI_FRAMES`).
+  fx_confetti: 48,
 };
+
+/** Piezas de confeti (fotogramas de `fx_confetti`): 6 formas distintas, todas blancas. */
+export const CONFETTI_FRAMES = 6;
 
 const WHITE = '#FFFFFF';
 
@@ -41,6 +53,7 @@ function canvas(
 
 export function drawFx(name: FxName): HTMLCanvasElement {
   const size = FX_SIZE[name];
+  if (name === 'fx_confetti') return drawConfetti(size);
   const { canvas: c, ctx } = canvas(size);
   const h = size / 2;
   ctx.fillStyle = WHITE;
@@ -98,6 +111,18 @@ export function drawFx(name: FxName): HTMLCanvasElement {
       }
       break;
     }
+    case 'fx_trail': {
+      // Estela al deslizar: mancha alargada y difusa que se desvanece.
+      const g = ctx.createRadialGradient(h, h, 0, h, h, h);
+      g.addColorStop(0, 'rgba(255,255,255,0.8)');
+      g.addColorStop(0.6, 'rgba(255,255,255,0.25)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(h, h, h, h * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
     case 'fx_hint_arrow': {
       // Flecha gruesa apuntando a la derecha; la escena la gira según la dirección del deslizamiento.
       ctx.shadowColor = 'rgba(0,0,0,0.35)';
@@ -115,6 +140,57 @@ export function drawFx(name: FxName): HTMLCanvasElement {
       ctx.fill();
       break;
     }
+  }
+  return c;
+}
+
+/**
+ * Confeti de la victoria (plan §6.5): una tira horizontal con 6 fotogramas (rectángulo, círculo,
+ * triángulo, cinta ondulada, pétalo de camelia y estrella). La escena les pone los colores.
+ */
+function drawConfetti(cell: number): HTMLCanvasElement {
+  const { canvas: c, ctx } = canvas(cell * CONFETTI_FRAMES, cell);
+  ctx.fillStyle = WHITE;
+  ctx.strokeStyle = WHITE;
+  const h = cell / 2;
+  for (let i = 0; i < CONFETTI_FRAMES; i++) {
+    ctx.save();
+    ctx.translate(i * cell + h, h);
+    ctx.beginPath();
+    switch (i) {
+      case 0:
+        ctx.rect(-cell * 0.32, -cell * 0.16, cell * 0.64, cell * 0.32);
+        ctx.fill();
+        break;
+      case 1:
+        ctx.arc(0, 0, cell * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 2:
+        ctx.moveTo(0, -cell * 0.3);
+        ctx.lineTo(cell * 0.28, cell * 0.22);
+        ctx.lineTo(-cell * 0.28, cell * 0.22);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      case 3:
+        ctx.lineWidth = cell * 0.12;
+        ctx.lineCap = 'round';
+        ctx.moveTo(-cell * 0.34, 0);
+        ctx.bezierCurveTo(-cell * 0.15, -cell * 0.3, cell * 0.05, cell * 0.3, cell * 0.34, 0);
+        ctx.stroke();
+        break;
+      case 4:
+        ctx.moveTo(0, cell * 0.32);
+        ctx.bezierCurveTo(-cell * 0.36, cell * 0.05, -cell * 0.2, -cell * 0.34, 0, -cell * 0.18);
+        ctx.bezierCurveTo(cell * 0.2, -cell * 0.34, cell * 0.36, cell * 0.05, 0, cell * 0.32);
+        ctx.fill();
+        break;
+      default:
+        starPath(ctx, 0, 0, 5, cell * 0.32, cell * 0.14, -Math.PI / 2);
+        ctx.fill();
+    }
+    ctx.restore();
   }
   return c;
 }

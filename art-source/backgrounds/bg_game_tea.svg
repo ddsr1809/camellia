@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="780" viewBox="0 0 360 780" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <!--
+    Fondo de juego "Casa de té" (plan §6.3): pared de madera con luz de tarde, tetera y tazas en
+    los bordes inferiores. Centro liso detrás del tablero; tonos oscuros para el texto del HUD.
+  -->
+  <defs>
+    <linearGradient id="t-wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3F2D22"/>
+      <stop offset="0.5" stop-color="#52392A"/>
+      <stop offset="1" stop-color="#36261D"/>
+    </linearGradient>
+    <radialGradient id="t-light" cx="0.25" cy="0.12" r="0.7">
+      <stop offset="0" stop-color="#F3D58E" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#F3D58E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="360" height="780" fill="url(#t-wall)"/>
+  <!-- Tablas verticales -->
+  <g stroke="#2E2019" stroke-width="2" opacity="0.6">
+    <path d="M45 0V780M105 0V780M165 0V780M225 0V780M285 0V780M345 0V780"/>
+  </g>
+  <g stroke="#6A4C38" stroke-width="1" opacity="0.35">
+    <path d="M47 0V780M107 0V780M167 0V780M227 0V780M287 0V780"/>
+  </g>
+  <!-- Ventana de papel (shoji) arriba a la izquierda -->
+  <g opacity="0.55">
+    <rect x="-10" y="26" width="120" height="96" rx="4" fill="#E9D7B4" opacity="0.18"/>
+    <path d="M-10 58H110M-10 90H110M30 26V122M70 26V122" stroke="#2E2019" stroke-width="3"/>
+    <rect x="-10" y="26" width="120" height="96" rx="4" fill="none" stroke="#2E2019" stroke-width="5"/>
+  </g>
+  <rect width="360" height="780" fill="url(#t-light)"/>
+  <!-- Estante inferior -->
+  <rect x="-10" y="730" width="380" height="60" fill="#2A1D16"/>
+  <rect x="-10" y="726" width="380" height="8" rx="3" fill="#6E4F39"/>
+  <!-- Tetera -->
+  <g transform="translate(58 690)">
+    <path d="M-36 4C-36-26-12-38 0-38S36-26 36 4C36 26 20 36 0 36S-36 26-36 4Z" fill="#2E4F45"/>
+    <path d="M34-6C50-12 56-26 62-34" fill="none" stroke="#2E4F45" stroke-width="8" stroke-linecap="round"/>
+    <path d="M-34-10C-54-14-56 10-36 14" fill="none" stroke="#2E4F45" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="0" cy="-38" rx="14" ry="5" fill="#244038"/>
+    <circle cx="0" cy="-45" r="5" fill="#244038"/>
+    <path d="M-22-14C-18-26-8-30 2-30" fill="none" stroke="#5E8A7C" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  </g>
+  <!-- Vapor -->
+  <g fill="none" stroke="#F3EDE2" stroke-width="2.5" stroke-linecap="round" opacity="0.18">
+    <path d="M118 650C108 634 128 622 118 606S128 580 118 566"/>
+    <path d="M128 660C120 644 138 632 130 616"/>
+  </g>
+  <!-- Tazas -->
+  <g transform="translate(270 712)">
+    <path d="M-20-14H20L16 10C14 14 10 16 6 16H-6C-10 16-14 14-16 10Z" fill="#E9D7B4"/>
+    <path d="M-20-14H20" stroke="#C89B6D" stroke-width="3"/>
+    <path d="M-12-4H12" stroke="#2A7464" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(318 716) scale(0.85)">
+    <path d="M-20-14H20L16 10C14 14 10 16 6 16H-6C-10 16-14 14-16 10Z" fill="#E9D7B4"/>
+    <path d="M-20-14H20" stroke="#C89B6D" stroke-width="3"/>
+    <path d="M-12-4H12" stroke="#2A7464" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <!-- Rama de camelia en jarrón arriba a la derecha -->
+  <g transform="translate(318 140)">
+    <path d="M-14 40C-16 20-10 8 0 0 10 8 16 20 14 40Z" fill="#2E4F45"/>
+    <path d="M-2 0C-6-30-20-50-40-60M2 0C8-34 20-56 30-70" fill="none" stroke="#2A1D16" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#C8505F">
+      <circle cx="-40" cy="-62" r="7"/>
+      <circle cx="30" cy="-72" r="8"/>
+      <circle cx="-18" cy="-40" r="5"/>
+    </g>
+    <g fill="#F3D58E">
+      <circle cx="-40" cy="-62" r="2.4"/>
+      <circle cx="30" cy="-72" r="2.6"/>
+    </g>
+  </g>
+</svg>

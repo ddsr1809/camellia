@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="780" viewBox="0 0 360 780" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <!--
+    Fondo de juego "Jardín" (plan §6.3): jardín de camelias al atardecer. El centro (detrás del
+    tablero) queda liso y oscuro para que las fichas destaquen; el detalle va en los bordes. Tonos
+    oscuros arriba y abajo para que el texto claro del HUD tenga contraste (pnpm contrast).
+  -->
+  <defs>
+    <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22443A"/>
+      <stop offset="0.45" stop-color="#2E584B"/>
+      <stop offset="1" stop-color="#1F3D34"/>
+    </linearGradient>
+    <radialGradient id="g-glow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#4F7D68" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#4F7D68" stop-opacity="0"/>
+    </radialGradient>
+    <path id="g-leaf" d="M0 0C8-8 24-8 34 0 24 8 8 8 0 0Z"/>
+    <g id="g-flower">
+      <g fill="#C8505F">
+        <circle cx="0" cy="-8" r="7"/>
+        <circle cx="7.6" cy="-2.5" r="7"/>
+        <circle cx="4.7" cy="6.5" r="7"/>
+        <circle cx="-4.7" cy="6.5" r="7"/>
+        <circle cx="-7.6" cy="-2.5" r="7"/>
+      </g>
+      <circle r="4.2" fill="#F3D58E"/>
+    </g>
+    <g id="g-stalk">
+      <rect x="-6" y="0" width="12" height="800" rx="6" fill="#1C382F"/>
+      <g fill="#16302A">
+        <rect x="-7.5" y="90" width="15" height="4" rx="2"/>
+        <rect x="-7.5" y="230" width="15" height="4" rx="2"/>
+        <rect x="-7.5" y="380" width="15" height="4" rx="2"/>
+        <rect x="-7.5" y="520" width="15" height="4" rx="2"/>
+        <rect x="-7.5" y="660" width="15" height="4" rx="2"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="360" height="780" fill="url(#g-sky)"/>
+  <rect width="360" height="780" fill="url(#g-glow)"/>
+  <!-- Luces suaves (bokeh) -->
+  <g fill="#F3D58E" opacity="0.08">
+    <circle cx="70" cy="150" r="22"/>
+    <circle cx="300" cy="210" r="16"/>
+    <circle cx="40" cy="560" r="18"/>
+    <circle cx="320" cy="600" r="26"/>
+    <circle cx="250" cy="120" r="10"/>
+  </g>
+  <!-- Bambú en los bordes -->
+  <use href="#g-stalk" x="10" y="-20" transform="rotate(-3 10 380)"/>
+  <use href="#g-stalk" x="30" y="-60" transform="rotate(2 30 380)" opacity="0.7"/>
+  <use href="#g-stalk" x="348" y="-40" transform="rotate(3 348 380)"/>
+  <g fill="#2B5244">
+    <use href="#g-leaf" transform="translate(18 120) rotate(-20)"/>
+    <use href="#g-leaf" transform="translate(18 126) rotate(18) scale(0.8)"/>
+    <use href="#g-leaf" transform="translate(34 300) rotate(-35)"/>
+    <use href="#g-leaf" transform="translate(342 180) rotate(200)"/>
+    <use href="#g-leaf" transform="translate(342 186) rotate(160) scale(0.8)"/>
+    <use href="#g-leaf" transform="translate(346 440) rotate(215)"/>
+  </g>
+  <!-- Arbustos de camelia abajo -->
+  <path d="M-20 780V700C10 660 50 650 80 670 110 640 150 650 170 690 200 680 230 700 240 730 270 700 320 690 380 710V780Z" fill="#183229"/>
+  <g fill="#244A3D">
+    <use href="#g-leaf" transform="translate(20 700) rotate(-30)"/>
+    <use href="#g-leaf" transform="translate(70 680) rotate(-60)"/>
+    <use href="#g-leaf" transform="translate(110 690) rotate(-10)"/>
+    <use href="#g-leaf" transform="translate(250 720) rotate(-40)"/>
+    <use href="#g-leaf" transform="translate(300 700) rotate(-70)"/>
+    <use href="#g-leaf" transform="translate(320 710) rotate(10)"/>
+  </g>
+  <use href="#g-flower" transform="translate(52 712)"/>
+  <use href="#g-flower" transform="translate(96 742) scale(0.8)"/>
+  <use href="#g-flower" transform="translate(286 728)"/>
+  <use href="#g-flower" transform="translate(328 752) scale(0.75)"/>
+  <!-- Rama con flores arriba a la derecha -->
+  <path d="M380 70C340 80 310 60 280 74" fill="none" stroke="#183229" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#244A3D">
+    <use href="#g-leaf" transform="translate(300 70) rotate(-150) scale(0.8)"/>
+    <use href="#g-leaf" transform="translate(330 76) rotate(120) scale(0.7)"/>
+  </g>
+  <use href="#g-flower" transform="translate(286 74) scale(0.7)"/>
+  <use href="#g-flower" transform="translate(344 64) scale(0.6)"/>
+</svg>

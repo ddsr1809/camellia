@@ -29,10 +29,81 @@ import { stampArt } from './metaArt';
  * imágenes 9-slice: escalan con el texto del sistema y toman la paleta (ADR-0008).
  */
 
-export type ScreenName = 'menu' | 'levels' | 'stats' | 'calendar' | 'trophies' | 'achievements';
+export type ScreenName =
+  'menu' | 'levels' | 'stats' | 'calendar' | 'trophies' | 'achievements' | 'settings' | 'credits';
 
 /** Sonidos de interfaz que piden las pantallas. */
-export type UiSound = 'click' | 'page';
+export type UiSound = 'click' | 'page' | 'back' | 'tab' | 'toggle';
+
+/** Opción de una elección (pestañas o lista). */
+export interface SettingsOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** Elemento de la pantalla de ajustes. `id` sirve para devolver el foco al redibujar. */
+export type SettingsItem =
+  | {
+      readonly kind: 'toggle';
+      readonly id: string;
+      readonly label: string;
+      readonly hint?: string;
+      readonly checked: boolean;
+      readonly onChange: (checked: boolean) => void;
+    }
+  | {
+      readonly kind: 'slider';
+      readonly id: string;
+      readonly label: string;
+      /** 0–100. */
+      readonly value: number;
+      readonly disabled?: boolean;
+      readonly format: (value: number) => string;
+      /** Mientras se arrastra (p. ej. aplicar el volumen al momento). */
+      readonly onInput: (value: number) => void;
+      /** Al soltar (guardar). */
+      readonly onChange: (value: number) => void;
+    }
+  | {
+      readonly kind: 'choice';
+      readonly id: string;
+      readonly label: string;
+      readonly hint?: string;
+      readonly options: readonly SettingsOption[];
+      readonly selected: string;
+      /** `segmented`: pestañas en una fila (2–3 opciones cortas); `list`: una por línea. */
+      readonly layout: 'segmented' | 'list';
+      readonly onChange: (value: string) => void;
+    }
+  | {
+      readonly kind: 'preview';
+      readonly id: string;
+      readonly label: string;
+      /** Dibuja la muestra en el canvas (ya medido: `width`/`height` en píxeles físicos). */
+      readonly draw: (canvas: HTMLCanvasElement) => void;
+    }
+  | {
+      readonly kind: 'link';
+      readonly id: string;
+      readonly label: string;
+      readonly onClick: () => void;
+    };
+
+export interface SettingsSection {
+  readonly title: string;
+  readonly items: readonly SettingsItem[];
+}
+
+export interface SettingsModel {
+  readonly sections: readonly SettingsSection[];
+  readonly onBack: () => void;
+}
+
+/** Créditos y licencias (fuentes OFL, arte y audio propios). */
+export interface CreditsModel {
+  readonly sections: readonly { readonly title: string; readonly lines: readonly string[] }[];
+  readonly onBack: () => void;
+}
 
 export interface MenuModel {
   readonly mode: GameMode;
@@ -202,6 +273,9 @@ export interface Screens {
   showCalendar(model: CalendarModel): void;
   showTrophies(model: TrophiesModel): void;
   showAchievements(model: AchievementsModel): void;
+  /** Ajustes. Si ya están abiertos, se redibujan conservando el desplazamiento y el foco. */
+  showSettings(model: SettingsModel): void;
+  showCredits(model: CreditsModel): void;
   hide(): void;
   current(): ScreenName | null;
 }
@@ -237,38 +311,155 @@ export function createScreens(
 
   const modeLabel = (mode: GameMode): string => t(`mode.${mode}`);
 
-  /** Selector de modo (pestañas accesibles: un `radiogroup`). */
-  const modeSwitch = (selected: GameMode, onChange: (mode: GameMode) => void): HTMLElement => {
-    const group = el('div', 'segmented');
+  /**
+   * Pestañas accesibles (un `radiogroup`): flechas para cambiar. `vertical` las pone una por línea
+   * (opciones largas, como los idiomas).
+   */
+  const segmented = (
+    options: readonly SettingsOption[],
+    selected: string,
+    label: string,
+    onChange: (value: string) => void,
+    vertical = false,
+  ): HTMLElement => {
+    const group = el('div', vertical ? 'segmented is-vertical' : 'segmented');
     group.setAttribute('role', 'radiogroup');
-    group.setAttribute('aria-label', t('mode.label'));
-    for (const mode of GAME_MODES) {
-      const button = el('button', 'segmented-option', modeLabel(mode));
+    group.setAttribute('aria-label', label);
+    if (!vertical) group.style.setProperty('--segments', String(options.length));
+    options.forEach((option, index) => {
+      const button = el('button', 'segmented-option', option.label);
       button.type = 'button';
       button.setAttribute('role', 'radio');
-      button.setAttribute('aria-checked', String(mode === selected));
-      button.tabIndex = mode === selected ? 0 : -1;
+      button.setAttribute('aria-checked', String(option.value === selected));
+      button.tabIndex = option.value === selected ? 0 : -1;
       button.addEventListener('click', () => {
-        if (mode === selected) return;
-        sound('click');
-        onChange(mode);
+        if (option.value === selected) return;
+        sound('tab');
+        onChange(option.value);
       });
       button.addEventListener('keydown', (event) => {
-        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        const forward = vertical ? 'ArrowDown' : 'ArrowRight';
+        const backward = vertical ? 'ArrowUp' : 'ArrowLeft';
+        const step = event.key === forward ? 1 : event.key === backward ? -1 : 0;
         if (!step) return;
         event.preventDefault();
-        const index = (GAME_MODES.indexOf(mode) + step + GAME_MODES.length) % GAME_MODES.length;
-        onChange(GAME_MODES[index] as GameMode);
+        const next = options[(index + step + options.length) % options.length];
+        if (next) onChange(next.value);
       });
       group.append(button);
-    }
+    });
     return group;
+  };
+
+  /** Selector de modo de juego. */
+  const modeSwitch = (selected: GameMode, onChange: (mode: GameMode) => void): HTMLElement =>
+    segmented(
+      GAME_MODES.map((mode) => ({ value: mode, label: modeLabel(mode) })),
+      selected,
+      t('mode.label'),
+      (value) => onChange(value as GameMode),
+    );
+
+  /** Un elemento de Ajustes. */
+  const settingsItem = (item: SettingsItem): HTMLElement => {
+    const row = el('div', `setting is-${item.kind}`);
+    row.dataset.settingId = item.id;
+    switch (item.kind) {
+      case 'toggle': {
+        let checked = item.checked;
+        const button = el('button', 'toggle');
+        button.type = 'button';
+        button.setAttribute('role', 'switch');
+        const text = el('span', 'toggle-text');
+        text.append(el('span', 'toggle-label', item.label));
+        if (item.hint) text.append(el('span', 'setting-hint', item.hint));
+        const track = el('span', 'toggle-track');
+        track.setAttribute('aria-hidden', 'true');
+        button.append(text, track);
+        const render = (): void => button.setAttribute('aria-checked', String(checked));
+        render();
+        button.addEventListener('click', () => {
+          checked = !checked;
+          render();
+          sound('toggle');
+          item.onChange(checked);
+        });
+        row.append(button);
+        break;
+      }
+      case 'slider': {
+        const id = `setting-${item.id}`;
+        const head = el('div', 'setting-head');
+        const label = el('label', 'setting-label', item.label);
+        label.htmlFor = id;
+        const value = el('span', 'setting-value', item.format(item.value));
+        value.setAttribute('aria-hidden', 'true');
+        head.append(label, value);
+        const input = el('input', 'slider');
+        input.type = 'range';
+        input.id = id;
+        input.min = '0';
+        input.max = '100';
+        input.step = '5';
+        input.value = String(item.value);
+        input.disabled = item.disabled ?? false;
+        input.setAttribute('aria-valuetext', item.format(item.value));
+        const update = (): number => {
+          const v = Number(input.value);
+          value.textContent = item.format(v);
+          input.setAttribute('aria-valuetext', item.format(v));
+          input.style.setProperty('--fill', String(v / 100));
+          return v;
+        };
+        update();
+        input.addEventListener('input', () => item.onInput(update()));
+        input.addEventListener('change', () => item.onChange(update()));
+        row.append(head, input);
+        break;
+      }
+      case 'choice': {
+        const head = el('p', 'setting-label', item.label);
+        row.append(head);
+        if (item.hint) row.append(el('p', 'setting-hint', item.hint));
+        row.append(
+          segmented(item.options, item.selected, item.label, item.onChange, item.layout === 'list'),
+        );
+        break;
+      }
+      case 'preview': {
+        row.append(el('p', 'setting-label', item.label));
+        const canvas = el('canvas', 'setting-preview');
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', item.label);
+        row.append(canvas);
+        // Se dibuja cuando ya tiene tamaño en pantalla.
+        requestAnimationFrame(() => {
+          const rect = canvas.getBoundingClientRect();
+          const dpr = Math.min(3, window.devicePixelRatio || 1);
+          canvas.width = Math.max(1, Math.round(rect.width * dpr));
+          canvas.height = Math.max(1, Math.round(rect.height * dpr));
+          item.draw(canvas);
+        });
+        break;
+      }
+      case 'link': {
+        const button = el('button', 'btn btn-secondary setting-link', item.label);
+        button.type = 'button';
+        button.addEventListener('click', () => {
+          sound('click');
+          item.onClick();
+        });
+        row.append(button);
+        break;
+      }
+    }
+    return row;
   };
 
   const header = (title: string, onBack: () => void): HTMLElement => {
     const bar = el('header', 'screen-header');
     const back = iconButton(t('common.back'), backIcon, () => {
-      sound('click');
+      sound('back');
       onBack();
     });
     back.dataset.autofocus = '';
@@ -717,6 +908,50 @@ export function createScreens(
       }
       page.append(header(t('stats.title'), model.onBack), body);
       show('stats', page);
+    },
+
+    showSettings(model) {
+      // Al redibujar (cambió un ajuste) se conserva dónde estaba el jugador.
+      const previous = current === 'settings' ? layer.querySelector('.screen-scroll') : null;
+      const scrollTop = previous?.scrollTop ?? 0;
+      const focused = document.activeElement?.closest<HTMLElement>('[data-setting-id]');
+      const focusId = previous && focused ? focused.dataset.settingId : undefined;
+      const focusIndex = focused
+        ? [...focused.querySelectorAll('button, input')].indexOf(document.activeElement as Element)
+        : -1;
+
+      const page = el('div', 'settings');
+      const body = el('div', 'screen-scroll');
+      for (const section of model.sections) {
+        const panel = el('section', 'panel settings-section');
+        panel.append(el('h2', 'settings-heading', section.title));
+        for (const item of section.items) panel.append(settingsItem(item));
+        body.append(panel);
+      }
+      const head = header(t('settings.title'), model.onBack);
+      page.append(head, body);
+      show('settings', page);
+      if (previous) {
+        body.scrollTop = scrollTop;
+        if (focusId) {
+          const row = body.querySelector<HTMLElement>(`[data-setting-id="${focusId}"]`);
+          const controls = row ? [...row.querySelectorAll<HTMLElement>('button, input')] : [];
+          (controls[focusIndex] ?? controls[0])?.focus({ preventScroll: true });
+        }
+      }
+    },
+
+    showCredits(model) {
+      const page = el('div', 'credits');
+      const body = el('div', 'screen-scroll');
+      for (const section of model.sections) {
+        const panel = el('section', 'panel credits-section');
+        panel.append(el('h2', 'settings-heading', section.title));
+        for (const line of section.lines) panel.append(el('p', 'credits-line', line));
+        body.append(panel);
+      }
+      page.append(header(t('credits.title'), model.onBack), body);
+      show('credits', page);
     },
 
     hide() {

@@ -1,11 +1,48 @@
 /*
  * Estilos de la capa HTML. Los colores llegan como variables CSS desde docs/style/palette.json
- * (src/theme.ts). Tamaños en rem para respetar la escala de texto del sistema.
+ * (src/theme.ts). Tamaños en rem para respetar la escala de texto del sistema (y la de Ajustes,
+ * que cambia el `font-size` de <html>).
  */
 
+/*
+ * Fuentes (guía de estilo §3, SIL OFL 1.1): solo el subconjunto latino (es, en, pt-BR), ~58 kB en
+ * total. `swap`: el texto se ve al momento con la fuente del sistema y cambia al cargar.
+ */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/atkinson_hyperlegible_next_400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/atkinson_hyperlegible_next_700.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/nunito_700.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../assets/fonts/nunito_800.woff2') format('woff2');
+}
+
 :root {
-  --font-body: 'Atkinson Hyperlegible', 'Nunito', 'Noto Sans', system-ui, sans-serif;
-  --font-numbers: 'Nunito', 'Atkinson Hyperlegible', 'Noto Sans', system-ui, sans-serif;
+  --font-body: 'Atkinson Hyperlegible Next', 'Nunito', 'Noto Sans', system-ui, sans-serif;
+  --font-numbers: 'Nunito', 'Atkinson Hyperlegible Next', 'Noto Sans', system-ui, sans-serif;
   --font-size-body: 1.125rem; /* 18 px con la escala por defecto: mínimo de la guía de estilo */
   --radius: 0.75rem; /* 12 dp: botones (guía de estilo §4) */
   --radius-modal: 1.25rem; /* 20 dp: ventanas */
@@ -47,6 +84,11 @@ body {
 #ui {
   position: fixed;
   inset: 0;
+}
+
+/* Fondo del tema (ilustración + color mientras carga); el canvas de Phaser es transparente. */
+#game {
+  background: var(--game-backdrop, var(--color-table)) var(--game-bg, none) center / cover no-repeat;
 }
 
 #game canvas {
@@ -598,7 +640,7 @@ button {
 
 .btn-small {
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: var(--touch);
   padding: 0.25rem 1rem;
   font-size: 1rem;
 }
@@ -835,7 +877,7 @@ button {
 
 .segmented {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--segments, 3), 1fr);
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: calc(var(--radius) + 0.25rem);
@@ -850,6 +892,15 @@ button {
   background: transparent;
   color: var(--color-ink);
   font-weight: 700;
+}
+
+.segmented.is-vertical {
+  grid-template-columns: 1fr;
+}
+
+.segmented.is-vertical .segmented-option {
+  padding-inline: 1rem;
+  text-align: start;
 }
 
 .segmented-option[aria-checked='true'] {
@@ -1294,6 +1345,153 @@ h2.pager-label {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* ------------------------------------------------------------------------------------------- */
+/* Ajustes y créditos (Fase 7)                                                                  */
+/* ------------------------------------------------------------------------------------------- */
+
+.settings-section,
+.credits-section {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.settings-heading {
+  margin: 0;
+  color: var(--color-jade);
+  font-size: 1.25rem;
+}
+
+.setting {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.setting + .setting {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-tile-edge);
+}
+
+.setting .toggle {
+  width: 100%;
+  padding-inline: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.toggle-text {
+  display: grid;
+  gap: 0.125rem;
+  padding-inline-end: 0.75rem;
+}
+
+.toggle-track {
+  flex: none;
+}
+
+.setting-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.setting-label {
+  margin: 0;
+  font-weight: 700;
+}
+
+.setting-value {
+  font-family: var(--font-numbers);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-hint {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+/* Deslizador de volumen: pista gruesa y botón grande (objetivo táctil de 48 dp). */
+.slider {
+  width: 100%;
+  height: var(--touch);
+  margin: 0;
+  background: transparent;
+  touch-action: pan-y;
+  appearance: none;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 0.75rem;
+  border-radius: 1rem;
+  background: linear-gradient(
+    to right,
+    var(--color-jade) calc(var(--fill, 0) * 100%),
+    var(--color-tile-edge) calc(var(--fill, 0) * 100%)
+  );
+}
+
+.slider::-webkit-slider-thumb {
+  width: 2rem;
+  height: 2rem;
+  margin-top: -0.625rem;
+  border: 3px solid var(--color-white);
+  border-radius: 50%;
+  background: var(--color-jade);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 30%);
+  appearance: none;
+}
+
+.slider::-moz-range-track {
+  height: 0.75rem;
+  border-radius: 1rem;
+  background: var(--color-tile-edge);
+}
+
+.slider::-moz-range-progress {
+  height: 0.75rem;
+  border-radius: 1rem;
+  background: var(--color-jade);
+}
+
+.slider::-moz-range-thumb {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--color-white);
+  border-radius: 50%;
+  background: var(--color-jade);
+}
+
+.slider:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.slider:disabled {
+  opacity: 0.45;
+}
+
+/* Muestra de fichas con el estilo elegido. */
+.setting-preview {
+  display: block;
+  width: 100%;
+  height: 5.5rem;
+  border-radius: var(--radius);
+}
+
+.setting-link {
+  width: 100%;
+}
+
+.credits-line {
+  margin: 0;
+  line-height: 1.4;
 }
 
 /* ------------------------------------------------------------------------------------------- */
@@ -1819,49 +2017,51 @@ h2.pager-label {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+/*
+ * Animaciones reducidas: las decide Ajustes → Accesibilidad (por defecto, las del sistema con
+ * `prefers-reduced-motion`); `main.ts` pone `data-motion="reduced"` en <html>.
+ */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
 
-  /* La barra del combo informa del tiempo: sigue vaciándose a su ritmo. */
-  .hud-combo.is-active .hud-combo-fill {
-    animation-duration: var(--combo-ms, 4000ms) !important;
-  }
+/* La barra del combo informa del tiempo: sigue vaciándose a su ritmo. */
+:root[data-motion='reduced'] .hud-combo.is-active .hud-combo-fill {
+  animation-duration: var(--combo-ms, 4000ms) !important;
+}
 
-  /* Los textos solo aparecen y se desvanecen (guía de estilo §6: fundidos, sin movimiento). */
-  .float-text,
-  .combo-text {
-    animation-name: fade-out !important;
-    animation-duration: 900ms !important;
-  }
+/* Los textos solo aparecen y se desvanecen (guía de estilo §6: fundidos, sin movimiento). */
+:root[data-motion='reduced'] .float-text,
+:root[data-motion='reduced'] .combo-text {
+  animation-name: fade-out !important;
+  animation-duration: 900ms !important;
+}
 
-  .star.is-earned {
-    animation: none;
-  }
+:root[data-motion='reduced'] .star.is-earned {
+  animation: none;
+}
 
-  /* La mano del tutorial se queda quieta señalando la primera ficha. */
-  .coach-hand[data-kind] {
-    animation: none !important;
-  }
+/* La mano del tutorial se queda quieta señalando la primera ficha. */
+:root[data-motion='reduced'] .coach-hand[data-kind] {
+  animation: none !important;
+}
 
-  /* El sello aparece ya puesto y el trofeo, sin brillo que barre (guía de estilo §6). */
-  .day.is-stamping .day-stamp,
-  .modal-art.is-stamp .modal-art-svg {
-    animation: none !important;
-  }
+/* El sello aparece ya puesto y el trofeo, sin brillo que barre (guía de estilo §6). */
+:root[data-motion='reduced'] .day.is-stamping .day-stamp,
+:root[data-motion='reduced'] .modal-art.is-stamp .modal-art-svg {
+  animation: none !important;
+}
 
-  .modal-art.is-trophy::after,
-  .modal-art.is-trophy::before {
-    animation: none !important;
-  }
+:root[data-motion='reduced'] .modal-art.is-trophy::after,
+:root[data-motion='reduced'] .modal-art.is-trophy::before {
+  animation: none !important;
+}
 
-  .modal-art.is-trophy::after {
-    display: none;
-  }
+:root[data-motion='reduced'] .modal-art.is-trophy::after {
+  display: none;
 }
 
 @keyframes fade-out {
@@ -1872,4 +2072,19 @@ h2.pager-label {
   to {
     opacity: 0;
   }
+}
+
+/* Indicador de rendimiento (`?perf=1`): fotogramas por segundo para medir en gama baja. */
+.perf-overlay {
+  position: fixed;
+  top: calc(var(--safe-top) + 0.25rem);
+  left: 50%;
+  z-index: 100;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 60%);
+  color: var(--color-white);
+  font: 700 0.75rem / 1.4 var(--font-numbers);
+  pointer-events: none;
+  transform: translateX(-50%);
 }

@@ -1,6 +1,7 @@
 # Guía de estilo visual
 
-> Estado: **v0.1 inicial (Fase 0)**. Se completa en la Fase 2 (mockups) y la Fase 7 (arte final).
+> Estado: **v1.0 (Fase 7, arte final)**. La sección 10 resume lo que se produjo; las decisiones
+> técnicas están en `docs/adr/0010-arte-audio-accesibilidad-e-idiomas.md`.
 > Especificaciones de producción (resoluciones, atlas, nombres de archivo): ver la sección 6 del plan maestro.
 > Bocetos: `docs/style/sketches/` (paleta, anatomía de ficha, primeras caras y logo provisional).
 
@@ -75,7 +76,7 @@ Simulando deuteranopía y protanopía (Machado 2009), el **rojo y el verde de lo
 ## 3. Tipografía
 | Uso | Fuente | Licencia | Notas |
 |---|---|---|---|
-| Texto de cuerpo y UI | **Atkinson Hyperlegible** (Next) | SIL OFL 1.1 | Diseñada para baja visión; distingue bien I/l/1, O/0 |
+| Texto de cuerpo y UI | **Atkinson Hyperlegible Next** (400 y 700) | SIL OFL 1.1 | Diseñada para baja visión; distingue bien I/l/1, O/0 |
 | Títulos y números grandes | **Nunito** (ExtraBold) | SIL OFL 1.1 | Redondeada y amable; para puntos, combos y títulos |
 | Respaldo multi-idioma | **Noto Sans** (+ CJK más adelante) | SIL OFL 1.1 | |
 
@@ -133,3 +134,48 @@ Fuentes recomendadas: fotos propias, Unsplash/Pexels (solo referencia), Wikimedi
 | Efectos de sonido | jsfxr + bibliotecas CC0 | Coste bajo |
 
 Toda pieza se registra en `docs/ASSET_LICENSES.md` (se crea en la Fase 1).
+
+## 10. Arte final (Fase 7)
+
+### 10.1 Fichas
+- **Set clásico (42)** y **alto contraste (42)** en `art-source/tiles/`, generados por
+  `pnpm art:tiles` (no se editan a mano). Retícula de 80×100 dp, símbolo dentro del 90 % central.
+- Círculos con anillo, aro y centro; el 1 es un medallón con corona de pétalos de camelia.
+  Bambúes con dos nudos y brillo; el 1 es un pájaro posado en una caña. Caracteres con el número
+  en tinta negra y 萬 en rojo laca, como trazos de pincel propios.
+- Pares confusos (§5) resueltos por la **disposición**: 6 círculos 2×3 / 9 círculos 3×3;
+  7 círculos diagonal + cuadrado / 8 círculos 2×4; 7 bambúes 1 + 3 + 3 / 8 bambúes "M" sobre "W".
+  Vientos con su carácter y una **flecha en el borde** hacia su punto cardinal.
+- Dragones con silueta distinta: 中 rojo (barra que atraviesa una caja), hoja verde con nervios,
+  doble marco azul. Flores: ciruelo, orquídea, crisantemo y bambú con hojas. Estaciones: brote,
+  sol, hoja de arce y copo de nieve.
+- **Alto contraste:** fondo de color por familia (paleta `hc*`: azul, verde, rojo, lavanda, oro,
+  rosa y oliva claros), símbolo pequeño arriba y **cifra grande** abajo (6 y 9 subrayados); vientos
+  con flecha grande; flores y estaciones con su símbolo y una cifra 1–4. Contraste ≥ 4,5:1.
+- **Número de esquina** (activable, solo set clásico): Nunito ExtraBold sobre un círculo de la
+  cara, arriba a la izquierda; el símbolo se reduce un 8 % y baja a la derecha para no taparse. En
+  los vientos es la letra del punto cardinal en el idioma del jugador.
+- **Bases:** marfil (cara `#FBF7EC`, canto `#E3D6B8` → `#CDBB93`) y ébano (cara `#EDE6D6`, canto
+  `#5C4433` → `#3B2B20`, para el tema Noche). Brillo suave en la cara desde arriba a la izquierda.
+
+### 10.2 Temas del tablero
+| Tema | Fondo | Tapete (fieltro / borde) | Base | Música |
+|---|---|---|---|---|
+| Jardín | `bg_game_garden`: bambú, camelias y luces suaves al atardecer | `#3E6B5C` / madera `#C89B6D` | Marfil | `mus_game_calm_01` |
+| Casa de té | `bg_game_tea`: pared de madera, ventana de papel, tetera y tazas | `#6B4A36` / `#A87A52` | Marfil | `mus_game_calm_02` |
+| Noche | `bg_game_night`: luna, estrellas, rama de pino y farolillos | `#16222B` / `#3A4B57` | Ébano | `mus_game_calm_03` |
+
+Los fondos son oscuros arriba y abajo para que el texto claro del HUD tenga contraste ≥ 4,5:1
+(comprobado en `pnpm contrast`), con el centro liso detrás del tablero.
+
+### 10.3 Efectos
+Además de los de la Fase 4: estela suave al arrastrar (`fx_trail`) y confeti de victoria
+(`fx_confetti`: rectángulo, círculo, triángulo, cinta, pétalo y estrella en oro, jade, rojo,
+ámbar, oro claro y blanco). Con animaciones reducidas no hay ninguno de los dos.
+
+### 10.4 Sonido y música
+Sintetizados (ADR-0010) con la misma dirección: madera para las fichas y la interfaz, campanillas
+para aciertos y premios, cuerda pulsada tipo koto para la música y las celebraciones, siempre en
+escalas pentatónicas, sin percusión fuerte ni tonos de error estridentes. Música: Re mayor
+pentatónica (menú), Do mayor pentatónica (Jardín), escala "yo" sobre Fa (Casa de té) y La menor
+pentatónica, más lenta y con campanas (Noche).

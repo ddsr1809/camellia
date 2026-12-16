@@ -12,14 +12,22 @@ git lfs install
 
 | Carpeta | Contenido | Formato fuente | Se exporta a |
 |---|---|---|---|
-| `tiles/classic/` | 42 caras del set clásico | SVG | `assets/tiles/*.png` @2x/@3x |
-| `tiles/high-contrast/` | 42 caras de alto contraste | SVG | `assets/tiles/*.png` @2x/@3x |
+| `tiles/classic/` | 42 caras del set clásico (las genera `pnpm art:tiles`) | SVG | El cliente usa el SVG (ADR-0010) |
+| `tiles/high-contrast/` | 42 caras de alto contraste (`pnpm art:tiles`) | SVG | El cliente usa el SVG (ADR-0010) |
 | `ui/` | Iconos y componentes de interfaz | SVG (o `.fig` como referencia) | `assets/ui/*.png` @2x/@3x |
 | `meta/` | Metajuego: trofeos mensuales (`trophies/`), iconos de insignias (`badges/`), sello del reto y cofre | SVG | `assets/meta/*.png` @2x/@3x |
-| `backgrounds/` | Fondos | `.kra`/`.psd` + PNG exportado | `assets/bg/*.webp` |
+| `backgrounds/` | Fondos (menú, calendario y los 3 de juego: `bg_game_*`) | SVG, o `.kra`/`.psd` + PNG exportado | SVG: se usa tal cual; PNG: `assets/bg/*.webp` |
 | `postcards/` | Postales de eventos | `.kra`/`.psd` + PNG exportado | `assets/bg/*.webp` |
-| `audio/sfx/` | Efectos | WAV 44,1 kHz | `assets/audio/*.m4a` (mono) |
-| `audio/music/` | Música | WAV estéreo | `assets/audio/*.m4a` (estéreo) |
+| `audio/sfx/` | Efectos grabados o encargados (los de lanzamiento se sintetizan, ADR-0010) | WAV 44,1 kHz | `assets/audio/*.m4a` (mono) |
+| `audio/music/` | Música grabada o encargada (la de lanzamiento se sintetiza, ADR-0010) | WAV estéreo | `assets/audio/*.m4a` (estéreo) |
+
+## Caras de las fichas
+
+Los SVG de `tiles/` **no se editan a mano**: se generan con `pnpm art:tiles` desde
+`tools/art/tiles.mjs` (primitivas y trazos en una retícula de 80×100). Para cambiar un diseño se
+cambia el generador y se vuelve a ejecutar; `pnpm art:check` (también en el CI) falla si los SVG
+no coinciden con el generador. El marfil `#FBF7EC` es el color de la cara: el cliente lo cambia por
+el de la base elegida.
 
 ## Convenciones
 

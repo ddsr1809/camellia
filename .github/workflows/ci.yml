@@ -54,11 +54,17 @@ jobs:
       - name: Assets (nombres, tamaños, presupuesto y licencias)
         run: pnpm assets:check
 
+      - name: Caras de las fichas al día con su generador
+        run: pnpm art:check
+
       - name: Contraste de la paleta
         run: pnpm contrast
 
       - name: Build web
         run: pnpm build
+
+      - name: Tamaño de la build (presupuesto de descarga)
+        run: pnpm size
 
       - uses: actions/upload-artifact@v7
         with:

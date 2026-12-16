@@ -6,6 +6,47 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ## [Sin publicar]
 
 ### Añadido
+- **Fase 7 — Arte final, audio, accesibilidad e idiomas** (ADR-0010):
+  - **Fichas finales:** 42 caras del set clásico y 42 de alto contraste en SVG
+    (`art-source/tiles/`), generadas por `pnpm art:tiles` (`tools/art/tiles.mjs`); `pnpm art:check`
+    en el CI. Caracteres como trazos de pincel propios, pares confusos resueltos por la disposición,
+    vientos con flecha hacia su punto cardinal y dragones con siluetas distintas. Alto contraste con
+    fondo de color por familia y cifras grandes (6 y 9 subrayados).
+  - El cliente dibuja cada cara al tamaño exacto de la ficha sobre la base (marfil o ébano) con
+    canto, brillo, sombra y número de esquina opcional (letra del punto cardinal en los vientos, en
+    el idioma del jugador). Si una cara aún no está lista se ve el símbolo de respaldo y se
+    redibuja sola.
+  - **Temas del tablero** (Jardín, Casa de té, Noche): fondos `bg_game_*`, tapete con borde de
+    madera dibujado al tamaño del tablero, base de ficha y música de cada uno.
+  - **Efectos:** estela al arrastrar (`fx_trail`) y confeti de victoria (`fx_confetti`, 6 formas).
+  - **Audio final sintetizado:** 37 efectos (con variantes) y 4 piezas de música propias
+    (`mus_menu_tea`, `mus_game_calm_01–03`) generadas desde semillas fijas: madera, campanillas FM,
+    koto (Karplus-Strong), acordes y reverberación. Volúmenes separados de música y efectos; el
+    audio se suspende en segundo plano. Sonidos nuevos: deslizar, repartir, nuevo récord, volver,
+    pestaña y deslizador.
+  - **Fuentes** Atkinson Hyperlegible Next y Nunito (SIL OFL 1.1, subconjunto latino, 58 kB).
+  - **Pantalla de Ajustes:** música y efectos (con volumen), vibración, tema, set de fichas, número
+    de esquina, vista previa de las fichas, tamaño de las fichas, tamaño del texto, animaciones
+    (como el sistema, reducidas o completas), idioma (automático, español, inglés o portugués),
+    recordatorio diario y créditos y licencias. La pausa tiene acceso a Ajustes.
+  - Guardado `SaveData` v3 con migración desde v2 (solo valores por defecto).
+  - Rendimiento: calidad de efectos según el dispositivo (`?quality=low|high`), indicador de fps
+    (`?perf=1`) y `pnpm size` (también en el CI) para el presupuesto de descarga.
+  - Paleta v2: bases, fondos de alto contraste, tapetes y fondos de tema, con sus comprobaciones de
+    contraste.
+  - `docs/testers.md`: plan para reclutar 15–25 testers para la prueba cerrada de la Fase 10.
+  - Guía de estilo v1.0 (sección 10, arte final) y ADR 0010.
+  - Eventos `theme_changed` (tema y set de fichas) y `settings_changed` para todos los ajustes.
+
+### Cambiado (Fase 7)
+- El canvas del tablero es transparente: el fondo del tema es una ilustración CSS.
+- "Sonido" pasa a llamarse "Efectos de sonido"; Ajustes deja de ser una ventana y pasa a ser una
+  pantalla.
+- Las animaciones reducidas las decide el ajuste (por defecto, las del sistema).
+- Todos los botones tienen al menos 48 dp de alto (también los pequeños).
+- `pnpm assets:build` ya no exporta las caras de las fichas a PNG (se usan los SVG).
+
+### Añadido (Fase 6)
 - **Fase 6 — Reto diario, trofeos y metajuego** (ADR-0009):
   - `@mahjong/core`: `dailyPlan(fecha)` con la semilla `hash("daily-AAAA-MM-DD")` de la fecha local,
     banda media y ritmo semanal (lunes más corto, fin de semana con 10 filas), `DAILY_VERSION`;

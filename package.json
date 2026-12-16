@@ -24,9 +24,12 @@
     "assets:build": "node tools/assets/build.mjs",
     "assets:check": "node tools/assets/check.mjs",
     "contrast": "node tools/check-contrast.mjs",
+    "art:tiles": "node tools/art/tiles.mjs",
+    "art:check": "node tools/art/tiles.mjs --check",
+    "size": "node tools/size-report.mjs",
     "levels:validate": "tsx tools/levels/validate.ts",
     "levels:curve": "tsx tools/levels/validate.ts --curve",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm assets:check && pnpm contrast"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm assets:check && pnpm art:check && pnpm contrast"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

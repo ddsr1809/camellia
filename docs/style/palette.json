@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "colors": {
     "jade": "#2A7464",
     "wood": "#C89B6D",
@@ -32,37 +32,354 @@
     "bronzeDark": "#6E3F1E",
     "bronzeLight": "#E9B48A",
     "locked": "#D8CFBD",
-    "lockedDark": "#A39884"
+    "lockedDark": "#A39884",
+    "tileEdgeShade": "#CDBB93",
+    "ebonyEdge": "#5C4433",
+    "ebonyShade": "#3B2B20",
+    "hcDots": "#D6E4F5",
+    "hcBamboo": "#D5EBDC",
+    "hcCharacters": "#F5DAD6",
+    "hcWind": "#E4E0EE",
+    "hcDragon": "#F2E4C2",
+    "hcFlower": "#FAE8EE",
+    "hcSeason": "#EFF4E0",
+    "matTea": "#6B4A36",
+    "matTeaRim": "#A87A52",
+    "matNightRim": "#3A4B57",
+    "bgGarden": "#2E584B",
+    "bgTea": "#52392A",
+    "bgNight": "#1B2A36"
   },
   "checks": [
-    { "fg": "ink", "bg": "paper", "min": 4.5, "label": "Texto principal sobre papel" },
-    { "fg": "inkSoft", "bg": "paper", "min": 4.5, "label": "Texto secundario sobre papel" },
-    { "fg": "white", "bg": "jade", "min": 4.5, "label": "Texto de botón primario" },
-    { "fg": "jade", "bg": "paper", "min": 4.5, "label": "Jade como texto/icono sobre papel" },
-    { "fg": "ink", "bg": "gold", "min": 4.5, "label": "Texto sobre botón de recompensa" },
-    { "fg": "white", "bg": "error", "min": 4.5, "label": "Texto de botón de peligro" },
-    { "fg": "symbolRed", "bg": "tileFace", "min": 3, "label": "Símbolo rojo sobre ficha" },
-    { "fg": "symbolGreen", "bg": "tileFace", "min": 3, "label": "Símbolo verde sobre ficha" },
-    { "fg": "symbolBlue", "bg": "tileFace", "min": 3, "label": "Símbolo azul sobre ficha" },
-    { "fg": "symbolBlack", "bg": "tileFace", "min": 3, "label": "Símbolo negro sobre ficha" },
-    { "fg": "tileFace", "bg": "table", "min": 3, "label": "Ficha sobre mesa" },
-    { "fg": "tileEdge", "bg": "table", "min": 3, "label": "Canto de ficha sobre mesa" },
-    { "fg": "hint", "bg": "table", "min": 3, "label": "Brillo de pista sobre mesa" },
-    { "fg": "success", "bg": "paper", "min": 4.5, "label": "Texto de éxito" },
-    { "fg": "error", "bg": "paper", "min": 4.5, "label": "Texto de error" },
-    { "fg": "ink", "bg": "tileEdge", "min": 4.5, "label": "Pestaña no elegida (selector de modo)" },
-    { "fg": "inkSoft", "bg": "tileEdge", "min": 3, "label": "Candado de nivel bloqueado" },
-    { "fg": "ink", "bg": "tileFace", "min": 4.5, "label": "Número de nivel en el selector" },
-    { "fg": "nightText", "bg": "nightPanel", "min": 4.5, "label": "Texto en tema noche" },
-    { "fg": "nightTileFace", "bg": "nightTable", "min": 3, "label": "Ficha sobre mesa noche" },
-    { "fg": "goldDark", "bg": "paper", "min": 3, "label": "Contorno de trofeo de oro" },
-    { "fg": "silverDark", "bg": "paper", "min": 3, "label": "Contorno de trofeo de plata" },
-    { "fg": "bronzeDark", "bg": "paper", "min": 3, "label": "Contorno de trofeo de bronce" },
-    { "fg": "ink", "bg": "gold", "min": 3, "label": "Icono de insignia de oro" },
-    { "fg": "ink", "bg": "silver", "min": 3, "label": "Icono de insignia de plata" },
-    { "fg": "ink", "bg": "bronze", "min": 3, "label": "Icono de insignia de bronce" },
-    { "fg": "inkSoft", "bg": "locked", "min": 3, "label": "Icono de insignia sin conseguir" },
-    { "fg": "white", "bg": "error", "min": 4.5, "label": "Insignia «Nuevo» del reto diario" },
-    { "fg": "ink", "bg": "tileFace", "min": 4.5, "label": "Número del día en el calendario" }
+    {
+      "fg": "ink",
+      "bg": "paper",
+      "min": 4.5,
+      "label": "Texto principal sobre papel"
+    },
+    {
+      "fg": "inkSoft",
+      "bg": "paper",
+      "min": 4.5,
+      "label": "Texto secundario sobre papel"
+    },
+    {
+      "fg": "white",
+      "bg": "jade",
+      "min": 4.5,
+      "label": "Texto de botón primario"
+    },
+    {
+      "fg": "jade",
+      "bg": "paper",
+      "min": 4.5,
+      "label": "Jade como texto/icono sobre papel"
+    },
+    {
+      "fg": "ink",
+      "bg": "gold",
+      "min": 4.5,
+      "label": "Texto sobre botón de recompensa"
+    },
+    {
+      "fg": "white",
+      "bg": "error",
+      "min": 4.5,
+      "label": "Texto de botón de peligro"
+    },
+    {
+      "fg": "symbolRed",
+      "bg": "tileFace",
+      "min": 3,
+      "label": "Símbolo rojo sobre ficha"
+    },
+    {
+      "fg": "symbolGreen",
+      "bg": "tileFace",
+      "min": 3,
+      "label": "Símbolo verde sobre ficha"
+    },
+    {
+      "fg": "symbolBlue",
+      "bg": "tileFace",
+      "min": 3,
+      "label": "Símbolo azul sobre ficha"
+    },
+    {
+      "fg": "symbolBlack",
+      "bg": "tileFace",
+      "min": 3,
+      "label": "Símbolo negro sobre ficha"
+    },
+    {
+      "fg": "tileFace",
+      "bg": "table",
+      "min": 3,
+      "label": "Ficha sobre mesa"
+    },
+    {
+      "fg": "tileEdge",
+      "bg": "table",
+      "min": 3,
+      "label": "Canto de ficha sobre mesa"
+    },
+    {
+      "fg": "hint",
+      "bg": "table",
+      "min": 3,
+      "label": "Brillo de pista sobre mesa"
+    },
+    {
+      "fg": "success",
+      "bg": "paper",
+      "min": 4.5,
+      "label": "Texto de éxito"
+    },
+    {
+      "fg": "error",
+      "bg": "paper",
+      "min": 4.5,
+      "label": "Texto de error"
+    },
+    {
+      "fg": "ink",
+      "bg": "tileEdge",
+      "min": 4.5,
+      "label": "Pestaña no elegida (selector de modo)"
+    },
+    {
+      "fg": "inkSoft",
+      "bg": "tileEdge",
+      "min": 3,
+      "label": "Candado de nivel bloqueado"
+    },
+    {
+      "fg": "ink",
+      "bg": "tileFace",
+      "min": 4.5,
+      "label": "Número de nivel en el selector"
+    },
+    {
+      "fg": "nightText",
+      "bg": "nightPanel",
+      "min": 4.5,
+      "label": "Texto en tema noche"
+    },
+    {
+      "fg": "nightTileFace",
+      "bg": "nightTable",
+      "min": 3,
+      "label": "Ficha sobre mesa noche"
+    },
+    {
+      "fg": "goldDark",
+      "bg": "paper",
+      "min": 3,
+      "label": "Contorno de trofeo de oro"
+    },
+    {
+      "fg": "silverDark",
+      "bg": "paper",
+      "min": 3,
+      "label": "Contorno de trofeo de plata"
+    },
+    {
+      "fg": "bronzeDark",
+      "bg": "paper",
+      "min": 3,
+      "label": "Contorno de trofeo de bronce"
+    },
+    {
+      "fg": "ink",
+      "bg": "gold",
+      "min": 3,
+      "label": "Icono de insignia de oro"
+    },
+    {
+      "fg": "ink",
+      "bg": "silver",
+      "min": 3,
+      "label": "Icono de insignia de plata"
+    },
+    {
+      "fg": "ink",
+      "bg": "bronze",
+      "min": 3,
+      "label": "Icono de insignia de bronce"
+    },
+    {
+      "fg": "inkSoft",
+      "bg": "locked",
+      "min": 3,
+      "label": "Icono de insignia sin conseguir"
+    },
+    {
+      "fg": "white",
+      "bg": "error",
+      "min": 4.5,
+      "label": "Insignia «Nuevo» del reto diario"
+    },
+    {
+      "fg": "ink",
+      "bg": "tileFace",
+      "min": 4.5,
+      "label": "Número del día en el calendario"
+    },
+    {
+      "fg": "symbolBlue",
+      "bg": "hcDots",
+      "min": 4.5,
+      "label": "Alto contraste: círculos"
+    },
+    {
+      "fg": "symbolGreen",
+      "bg": "hcBamboo",
+      "min": 4.5,
+      "label": "Alto contraste: bambúes"
+    },
+    {
+      "fg": "symbolRed",
+      "bg": "hcCharacters",
+      "min": 4.5,
+      "label": "Alto contraste: caracteres"
+    },
+    {
+      "fg": "symbolBlack",
+      "bg": "hcWind",
+      "min": 4.5,
+      "label": "Alto contraste: vientos"
+    },
+    {
+      "fg": "symbolRed",
+      "bg": "hcDragon",
+      "min": 4.5,
+      "label": "Alto contraste: dragón rojo"
+    },
+    {
+      "fg": "symbolGreen",
+      "bg": "hcDragon",
+      "min": 4.5,
+      "label": "Alto contraste: dragón verde"
+    },
+    {
+      "fg": "symbolBlue",
+      "bg": "hcDragon",
+      "min": 4.5,
+      "label": "Alto contraste: dragón blanco"
+    },
+    {
+      "fg": "symbolRed",
+      "bg": "hcFlower",
+      "min": 4.5,
+      "label": "Alto contraste: flor roja"
+    },
+    {
+      "fg": "symbolBlue",
+      "bg": "hcFlower",
+      "min": 4.5,
+      "label": "Alto contraste: flor azul"
+    },
+    {
+      "fg": "symbolGreen",
+      "bg": "hcFlower",
+      "min": 4.5,
+      "label": "Alto contraste: flor verde"
+    },
+    {
+      "fg": "goldDark",
+      "bg": "hcFlower",
+      "min": 4.5,
+      "label": "Alto contraste: crisantemo"
+    },
+    {
+      "fg": "symbolRed",
+      "bg": "hcSeason",
+      "min": 4.5,
+      "label": "Alto contraste: otoño"
+    },
+    {
+      "fg": "symbolBlue",
+      "bg": "hcSeason",
+      "min": 4.5,
+      "label": "Alto contraste: invierno"
+    },
+    {
+      "fg": "symbolGreen",
+      "bg": "hcSeason",
+      "min": 4.5,
+      "label": "Alto contraste: primavera"
+    },
+    {
+      "fg": "goldDark",
+      "bg": "hcSeason",
+      "min": 4.5,
+      "label": "Alto contraste: verano"
+    },
+    {
+      "fg": "goldDark",
+      "bg": "tileFace",
+      "min": 3,
+      "label": "Ramas y tallos dorados sobre ficha"
+    },
+    {
+      "fg": "symbolRed",
+      "bg": "nightTileFace",
+      "min": 3,
+      "label": "Símbolo rojo sobre ficha de la base oscura"
+    },
+    {
+      "fg": "symbolGreen",
+      "bg": "nightTileFace",
+      "min": 3,
+      "label": "Símbolo verde sobre ficha de la base oscura"
+    },
+    {
+      "fg": "symbolBlue",
+      "bg": "nightTileFace",
+      "min": 3,
+      "label": "Símbolo azul sobre ficha de la base oscura"
+    },
+    {
+      "fg": "tileFace",
+      "bg": "matTea",
+      "min": 3,
+      "label": "Ficha sobre la mesa del tema té"
+    },
+    {
+      "fg": "tileEdge",
+      "bg": "matTea",
+      "min": 3,
+      "label": "Canto de ficha sobre la mesa del tema té"
+    },
+    {
+      "fg": "hint",
+      "bg": "matTea",
+      "min": 3,
+      "label": "Brillo de pista sobre la mesa del tema té"
+    },
+    {
+      "fg": "hint",
+      "bg": "nightTable",
+      "min": 3,
+      "label": "Brillo de pista sobre la mesa noche"
+    },
+    {
+      "fg": "paper",
+      "bg": "bgGarden",
+      "min": 4.5,
+      "label": "Texto del HUD sobre el fondo jardín"
+    },
+    {
+      "fg": "paper",
+      "bg": "bgTea",
+      "min": 4.5,
+      "label": "Texto del HUD sobre el fondo casa de té"
+    },
+    {
+      "fg": "paper",
+      "bg": "bgNight",
+      "min": 4.5,
+      "label": "Texto del HUD sobre el fondo noche"
+    }
   ]
 }

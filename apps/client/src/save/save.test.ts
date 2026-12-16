@@ -17,6 +17,7 @@ import {
 } from './records';
 import {
   createSaveData,
+  DEFAULT_SETTINGS,
   migrateLegacyProgress,
   parseSavedGame,
   parseSaveData,
@@ -114,7 +115,7 @@ describe('SaveData', () => {
     expect(parseSavedGame({ ...daily, daily: '2026-02-30' }, 'daily')).toBeNull();
   });
 
-  it('migra los datos v1 de la Fase 5 a v2 sin perder nada', () => {
+  it('migra los datos v1 de la Fase 5 a la versión actual sin perder nada', () => {
     const v1 = {
       version: 1,
       settings: { sound: false, vibration: true, mode: 'expert' },
@@ -125,13 +126,12 @@ describe('SaveData', () => {
       stats: { pairs: 40, byMode: { normal: { games: 5, wins: 5 } } },
     };
     const data = parseSaveData(v1, NOW);
-    expect(data?.version).toBe(2);
+    expect(data?.version).toBe(SAVE_VERSION);
     expect(data?.settings).toEqual({
+      ...DEFAULT_SETTINGS,
       sound: false,
       vibration: true,
       mode: 'expert',
-      dailyReminder: false,
-      reminderOffered: false,
     });
     expect(data?.progress.normal.unlocked).toBe(6);
     expect(data?.stats.pairs).toBe(40);
@@ -140,6 +140,56 @@ describe('SaveData', () => {
     expect(data?.trophies).toEqual({});
     expect(data?.achievements).toEqual({});
     expect(data?.wallet).toEqual({ coins: 0, earned: 0, comboBonusOn: null });
+  });
+
+  it('migra los ajustes v2 de la Fase 6 a v3 con los valores por defecto nuevos', () => {
+    const data = parseSaveData(
+      {
+        version: 2,
+        settings: { sound: false, vibration: false, mode: 'relaxed', dailyReminder: true },
+      },
+      NOW,
+    );
+    expect(data?.settings).toEqual({
+      ...DEFAULT_SETTINGS,
+      sound: false,
+      vibration: false,
+      mode: 'relaxed',
+      dailyReminder: true,
+    });
+  });
+
+  it('sanea los ajustes de la Fase 7 (audio, idioma, tema, fichas y accesibilidad)', () => {
+    const data = parseSaveData(
+      {
+        version: 3,
+        settings: {
+          soundVolume: 140,
+          musicVolume: 33.4,
+          music: false,
+          language: 'pt-BR',
+          theme: 'volcán',
+          tileSet: 'contrast',
+          cornerNumbers: false,
+          tileSize: 'max',
+          textSize: 'enorme',
+          motion: 'reduced',
+        },
+      },
+      NOW,
+    );
+    expect(data?.settings).toMatchObject({
+      soundVolume: 100,
+      musicVolume: 33,
+      music: false,
+      language: 'pt-BR',
+      theme: DEFAULT_SETTINGS.theme,
+      tileSet: 'contrast',
+      cornerNumbers: false,
+      tileSize: 'max',
+      textSize: DEFAULT_SETTINGS.textSize,
+      motion: 'reduced',
+    });
   });
 
   it('sanea el reto diario, los trofeos, los logros y las monedas', () => {

@@ -35,9 +35,25 @@ import {
   type Rect,
 } from '../game/layout';
 import type { GameSession } from '../game/session';
-import { drawFx, drawTileHighlight, drawTileShadow, FX_SIZE, type FxName } from '../render/effects';
-import { drawPlaceholderTile, drawTileGlow, tileTextureSize } from '../render/placeholderTiles';
-import { colorNumber, colors } from '../theme';
+import { drawBoardMat, matShadow } from '../render/boardMat';
+import {
+  CONFETTI_FRAMES,
+  drawFx,
+  drawTileHighlight,
+  drawTileShadow,
+  FX_SIZE,
+  type FxName,
+} from '../render/effects';
+import type { TileArt } from '../render/tileArt';
+import {
+  drawTile,
+  drawTileGlow,
+  faceColorOf,
+  type TileStyle,
+  tileTextureSize,
+} from '../render/tileTextures';
+import { colorNumber } from '../theme';
+import { BOARD_THEMES, type BoardTheme, TILE_SIZING, type TileSizing } from '../themes';
 
 export type FeedbackEvent =
   | 'select'
@@ -49,7 +65,9 @@ export type FeedbackEvent =
   | 'win'
   | 'blocked'
   | 'combo'
-  | 'comboMaster';
+  | 'comboMaster'
+  | 'slide'
+  | 'deal';
 
 /** Un par terminó de salir del tablero (para los puntos flotantes y los textos de combo). */
 export interface PairClearedInfo {
@@ -90,6 +108,7 @@ const SHUFFLE_MS = 420;
 const HINT_PULSE_MS = 600;
 const CELEBRATION_MS = 1100;
 
+const DEPTH_MAT = -1;
 const DEPTH_TILE = 0;
 const DEPTH_RAISED = 10_000;
 const DEPTH_HINT = 15_000;
@@ -106,7 +125,19 @@ const FX_NAMES: readonly FxName[] = [
   'fx_burst',
   'fx_rays',
   'fx_hint_arrow',
+  'fx_trail',
+  'fx_confetti',
 ];
+
+/** Apariencia del tablero (Ajustes → Apariencia y Accesibilidad). */
+export interface BoardVisual {
+  readonly theme: BoardTheme;
+  readonly style: TileStyle;
+  readonly sizing: TileSizing;
+}
+
+/** Calidad de los efectos: `low` en gama baja (menos partículas, sin estela). */
+export type EffectsQuality = 'high' | 'low';
 
 /** Objeto que sigue a una ficha (brillo de pista o sombra de arrastre). */
 interface Follower {
@@ -157,6 +188,25 @@ export class GameScene extends Scene {
   private shadowTarget: GameObjects.Image | null = null;
   private sparks: GameObjects.Particles.ParticleEmitter | null = null;
   private stars: GameObjects.Particles.ParticleEmitter | null = null;
+  private trail: GameObjects.Particles.ParticleEmitter | null = null;
+  private confetti: GameObjects.Particles.ParticleEmitter | null = null;
+  private mat!: GameObjects.Image;
+  private matKey = '';
+  private readonly art: TileArt;
+  private visual: BoardVisual = {
+    theme: BOARD_THEMES.garden,
+    style: {
+      base: 'ivory',
+      set: 'classic',
+      cornerNumbers: true,
+      windLetters: ['E', 'S', 'W', 'N'],
+      symbolScale: 1,
+    },
+    sizing: TILE_SIZING.normal,
+  };
+  private quality: EffectsQuality = 'high';
+  /** Última posición en la que se soltó estela al arrastrar. */
+  private trailFrom: { x: number; y: number } | null = null;
   private hint: HintState | null = null;
   /** Nivel de combo del último par que salió (para celebrar solo al llegar al máximo). */
   private lastComboLevel = 0;
@@ -170,16 +220,24 @@ export class GameScene extends Scene {
   /** Tutorial: solo estas celdas responden y el resto del tablero se atenúa. */
   private focus: readonly Cell[] | null = null;
 
-  constructor(hooks: GameSceneHooks) {
+  constructor(hooks: GameSceneHooks, art: TileArt) {
     super({ key: 'game' });
     this.hooks = hooks;
+    this.art = art;
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor(colors.table);
+    // El canvas es transparente: el fondo del tema es CSS (`#game`) y el tapete se dibuja aquí.
     for (const name of FX_NAMES) {
-      if (!this.textures.exists(name)) this.textures.addCanvas(name, drawFx(name));
+      if (this.textures.exists(name)) continue;
+      const texture = this.textures.addCanvas(name, drawFx(name));
+      if (name === 'fx_confetti' && texture) {
+        const size = FX_SIZE.fx_confetti;
+        for (let i = 0; i < CONFETTI_FRAMES; i++)
+          texture.add(String(i), 0, i * size, 0, size, size);
+      }
     }
+    this.mat = this.add.image(0, 0, '__DEFAULT').setVisible(false).setDepth(DEPTH_MAT);
     this.selectOutline = this.add
       .image(0, 0, '__DEFAULT')
       .setVisible(false)
@@ -239,6 +297,39 @@ export class GameScene extends Scene {
     this.reducedMotion = reduced;
   }
 
+  setQuality(quality: EffectsQuality): void {
+    this.quality = quality;
+  }
+
+  /** Calidad de efectos en uso (para el indicador de rendimiento `?perf=1`). */
+  get qualityLabel(): EffectsQuality {
+    return this.quality;
+  }
+
+  /** Cambia tema, set de fichas, número de esquina o tamaño: se redibujan las texturas. */
+  setVisual(visual: BoardVisual): void {
+    this.visual = visual;
+    this.textureSizeKey = '';
+    this.relayout();
+  }
+
+  /** Las caras finales terminaron de decodificarse (o se cargó la fuente): redibujar. */
+  refreshArt(): void {
+    this.textureSizeKey = '';
+    this.relayout();
+  }
+
+  /** Victoria (plan §6.5): lluvia de confeti sobre el tablero. */
+  celebrateWin(): void {
+    const layout = this.layout;
+    if (!layout || this.reducedMotion || !this.confetti) return;
+    const { x, y, width } = layout.bounds;
+    const count = this.quality === 'low' ? 40 : 110;
+    for (let i = 0; i < count; i++) {
+      this.confetti.emitParticleAt(x + Math.random() * width, y - layout.tileHeight * 0.5, 1);
+    }
+  }
+
   /** Recalcula el tablero al cambiar el tamaño de la ventana o del HUD. */
   relayout(): void {
     const session = this.session;
@@ -255,7 +346,23 @@ export class GameScene extends Scene {
       height: css.height * dpr,
     };
     const board = session.board;
-    this.layout = computeBoardLayout(area, board.rows, board.cols, { dpr });
+    // Dos pasadas: el margen del tapete depende del tamaño de ficha que salga.
+    const { gapRatio, matRatio, maxTileDp } = this.visual.sizing;
+    const options = { dpr, gapRatio, maxTileDp };
+    const first = computeBoardLayout(area, board.rows, board.cols, options);
+    const { pad, rim, shadow } = matFrame(first.tileWidth, matRatio);
+    const inset = pad + rim + shadow;
+    this.layout = computeBoardLayout(
+      {
+        x: area.x + inset,
+        y: area.y + inset,
+        width: area.width - inset * 2,
+        height: area.height - inset * 2,
+      },
+      board.rows,
+      board.cols,
+      options,
+    );
     if (this.layout.tileWidthDp < MIN_TILE_DP && !this.warnedSmallTiles) {
       this.warnedSmallTiles = true;
       console.warn(
@@ -470,7 +577,11 @@ export class GameScene extends Scene {
   private refreshTextures(): void {
     const layout = this.layout;
     if (!layout) return;
-    const sizeKey = `${layout.tileWidth}x${layout.tileHeight}`;
+    this.placeMat(layout);
+    const { style } = this.visual;
+    const ready = this.art.isReady(style.set, faceColorOf(style)) ? 'art' : 'fallback';
+    const styleKey = `${style.base}.${style.set}.${style.cornerNumbers ? 'n' : 'x'}.${style.symbolScale}.${ready}`;
+    const sizeKey = `${layout.tileWidth}x${layout.tileHeight}-${styleKey}`;
     if (sizeKey === this.textureSizeKey) return;
     const old = [...this.textureKeys];
     this.textureKeys.clear();
@@ -498,10 +609,31 @@ export class GameScene extends Scene {
     );
   }
 
+  /** Tapete bajo las fichas, al tamaño del tablero más su margen (tema actual). */
+  private placeMat(layout: BoardLayout): void {
+    const { x, y, width, height } = layout.bounds;
+    const { pad, rim, shadow } = matFrame(layout.tileWidth, this.visual.sizing.matRatio);
+    const w = Math.round(width + (pad + rim + shadow) * 2);
+    const h = Math.round(height + (pad + rim + shadow) * 2);
+    const key = `board_mat-${w}x${h}-${this.visual.theme.id}`;
+    // El tapete va aparte de las texturas de ficha: solo se rehace si cambia su tamaño o el tema.
+    if (key !== this.matKey) {
+      if (!this.textures.exists(key)) {
+        this.textures.addCanvas(key, drawBoardMat(w, h, rim, this.visual.theme.mat));
+      }
+      this.mat.setTexture(key);
+      if (this.matKey && this.textures.exists(this.matKey)) this.textures.remove(this.matKey);
+      this.matKey = key;
+    }
+    this.mat.setPosition(x + width / 2, y + height / 2 + shadow / 2).setVisible(true);
+  }
+
   /** Partículas al emparejar (plan §6.5), a escala de la ficha actual. */
   private rebuildEmitters(layout: BoardLayout): void {
     this.sparks?.destroy();
     this.stars?.destroy();
+    this.trail?.destroy();
+    this.confetti?.destroy();
     const unit = layout.tileWidth;
     const gold = colorNumber('gold');
     this.sparks = this.add
@@ -530,6 +662,42 @@ export class GameScene extends Scene {
         tint: [gold, 0xffffff],
       })
       .setDepth(DEPTH_FX + 1);
+    // Estela al deslizar (plan §6.5): manchas suaves que se desvanecen tras la ficha arrastrada.
+    this.trail = this.add
+      .particles(0, 0, 'fx_trail', {
+        emitting: false,
+        lifespan: 320,
+        scale: { start: (unit * 0.9) / FX_SIZE.fx_trail, end: (unit * 0.3) / FX_SIZE.fx_trail },
+        alpha: { start: 0.45, end: 0 },
+        tint: [0xffffff, colorNumber('goldLight')],
+        blendMode: 'ADD',
+      })
+      .setDepth(DEPTH_RAISED - 1);
+    // Confeti de la victoria: cae girando por todo el tablero.
+    this.confetti = this.add
+      .particles(0, 0, 'fx_confetti', {
+        emitting: false,
+        frame: Array.from({ length: CONFETTI_FRAMES }, (_, i) => String(i)),
+        lifespan: { min: 1800, max: 2800 },
+        speedX: { min: -unit * 1.2, max: unit * 1.2 },
+        speedY: { min: unit * 0.5, max: unit * 2.5 },
+        gravityY: unit * 2.2,
+        rotate: { start: 0, end: 540 },
+        scale: {
+          min: (unit * 0.22) / FX_SIZE.fx_confetti,
+          max: (unit * 0.36) / FX_SIZE.fx_confetti,
+        },
+        alpha: { start: 1, end: 0.6 },
+        tint: [
+          colorNumber('gold'),
+          colorNumber('jade'),
+          colorNumber('symbolRed'),
+          colorNumber('hint'),
+          colorNumber('goldLight'),
+          0xffffff,
+        ],
+      })
+      .setDepth(DEPTH_FX + 2);
   }
 
   private tileTexture(kind: number): string {
@@ -537,8 +705,14 @@ export class GameScene extends Scene {
     if (!layout) return '__DEFAULT';
     const design = tileDesign(kind);
     const key = `${design?.asset ?? `tile_unknown_${kind}`}-${this.textureSizeKey}`;
+    const { style } = this.visual;
     return this.addCanvasTexture(key, () =>
-      drawPlaceholderTile(design, tileTextureSize(layout.tileWidth, layout.tileHeight)),
+      drawTile(
+        design,
+        tileTextureSize(layout.tileWidth, layout.tileHeight),
+        style,
+        design ? this.art.face(style.set, faceColorOf(style), design.asset) : null,
+      ),
     );
   }
 
@@ -594,6 +768,7 @@ export class GameScene extends Scene {
   }
 
   private dealIn(): void {
+    if (this.sprites.size > 0) this.hooks.feedback('deal');
     if (this.reducedMotion) return;
     let i = 0;
     for (const sprite of this.sprites.values()) {
@@ -663,6 +838,7 @@ export class GameScene extends Scene {
         ? Math.min(Math.max(raw, 0), pitch * 0.12)
         : clampDragOffset(raw, pitch, drag.maxDistance);
     this.placeBlock(drag, drag.offset);
+    this.leaveTrail(drag, pitch);
 
     const distance = snapDistance(drag.offset, pitch, drag.maxDistance);
     if (distance !== drag.distance) {
@@ -693,6 +869,16 @@ export class GameScene extends Scene {
     }
   }
 
+  /** Suelta estela cada ~15 % de celda que avanza la ficha arrastrada. */
+  private leaveTrail(drag: DragState, pitch: number): void {
+    const lifted = drag.block[0]?.sprite;
+    if (!lifted || drag.maxDistance === 0 || this.reducedMotion || this.quality === 'low') return;
+    const from = this.trailFrom;
+    if (from && Math.hypot(lifted.x - from.x, lifted.y - from.y) < pitch * 0.15) return;
+    this.trailFrom = { x: lifted.x, y: lifted.y };
+    this.trail?.emitParticleAt(lifted.x, lifted.y, 1);
+  }
+
   /** Sombra más grande bajo la ficha arrastrada, desplazada hacia abajo a la derecha. */
   private syncDragShadow(): void {
     const target = this.shadowTarget;
@@ -709,6 +895,7 @@ export class GameScene extends Scene {
 
   private dropLift(drag: DragState): void {
     this.shadowTarget = null;
+    this.trailFrom = null;
     const lifted = drag.block[0]?.sprite;
     if (lifted?.active && lifted.scaleX !== 1) this.tweenScale(lifted, 1);
   }
@@ -900,6 +1087,7 @@ export class GameScene extends Scene {
     this.clearHint();
     this.hooks.onMove(move, result);
     const score = this.session?.lastPairScore ?? null;
+    if (move.type === 'slide') this.hooks.feedback('slide');
     const slideMs = this.reducedMotion ? 0 : this.animateShifts(result.shifts, layout, fromStart);
     const pairSprites = result.pair.map((tile) => this.sprites.get(tile.id)).filter(isSprite);
     for (const tile of result.pair) this.sprites.delete(tile.id);
@@ -987,7 +1175,7 @@ export class GameScene extends Scene {
         ease: 'Cubic.easeOut',
         onComplete: () => ring.destroy(),
       });
-      this.sparks?.explode(5 + level * 2, x, y);
+      this.sparks?.explode(this.quality === 'low' ? 3 + level : 5 + level * 2, x, y);
     }
     if (level >= 3 && points.length > 0) {
       const mid = points[0] as { x: number; y: number };
@@ -1101,6 +1289,16 @@ export class GameScene extends Scene {
     }
     this.tweens.add({ targets: sprite, scale, duration: MICRO_MS, ease: 'Cubic.easeOut' });
   }
+}
+
+/** Margen del tapete, grosor del borde de madera y sombra (píxeles) para un ancho de ficha. */
+function matFrame(
+  tileWidth: number,
+  matRatio: number,
+): { readonly pad: number; readonly rim: number; readonly shadow: number } {
+  const pad = Math.round(tileWidth * matRatio);
+  const rim = Math.max(3, Math.round(Math.max(pad, tileWidth * 0.1) * 0.45));
+  return { pad, rim, shadow: Math.round(matShadow(rim)) };
 }
 
 /** Las fichas de filas inferiores se dibujan encima (la sombra cae hacia abajo a la derecha). */

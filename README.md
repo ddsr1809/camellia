@@ -45,6 +45,8 @@ Sin SDK local: GitHub → Actions → **CI** → «Run workflow» en `developmen
 | `pnpm assets:build` | Exporta `art-source/` → `apps/client/public/assets/` |
 | `pnpm assets:check` | Valida nombres, tamaños, presupuesto y licencias de los assets |
 | `pnpm contrast` | Comprueba el contraste WCAG de la paleta |
+| `pnpm art:tiles` / `pnpm art:check` | Genera las 84 caras de las fichas (SVG) / comprueba que están al día |
+| `pnpm size` | Tamaño de la build web frente al presupuesto de descarga (tras `pnpm build`) |
 | `pnpm levels:validate` | Genera y resuelve 10 000 tableros al azar repartidos por bandas de dificultad |
 | `pnpm levels:curve` | Genera y resuelve los 1000 niveles de cada modo (la progresión real) |
 | `pnpm check` | Todo lo anterior (menos el build), como el CI |
@@ -60,7 +62,7 @@ packages/
 apps/
   client/     Juego: Phaser 4 (tablero) + capa de interfaz HTML; android/ (Capacitor)
 art-source/   Fuentes de arte y audio (Git LFS)
-tools/        Scripts: assets, contraste, validación de niveles
+tools/        Scripts: assets, caras de fichas, contraste, tamaño y validación de niveles
 docs/         GDD, guía de estilo, wireframes, KPIs, ADR, licencias de assets
 ```
 

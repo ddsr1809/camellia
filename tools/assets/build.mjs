@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // pnpm assets:build — exporta art-source/ a apps/client/public/assets/ (plan maestro §6.10).
 //
-// Versión 1 (Fase 1):
-//   - SVG de tiles/, ui/ y meta/ → PNG @2x y @3x            (sharp)
+// Exporta:
+//   - SVG de ui/ y meta/ → PNG @2x y @3x                    (sharp; para tiendas y material)
 //   - PNG/JPG de backgrounds/ y postcards/ → WebP @2x y @3x (sharp)
 //   - WAV/FLAC/AIFF de audio/   → M4A/AAC normalizado      (ffmpeg del sistema)
-// Pendiente: empaquetar atlas (Fase 7, cuando haya sprites finales; los efectos de la Fase 4 se
-// dibujan por código, ADR-0007) y optimizar SVG con svgo.
+// Las caras de las fichas (tiles/) NO se exportan: el cliente dibuja los SVG al tamaño exacto de
+// la ficha (ADR-0010), así que no hacen falta PNG @2x/@3x ni atlas. Los efectos también se dibujan
+// por código (ADR-0007).
 //
 // Opciones: --force (reexporta aunque el resultado esté al día), --dry-run (solo lista).
 import { spawnSync } from 'node:child_process';
@@ -37,7 +38,6 @@ const jobs = [];
 
 // --- Imágenes vectoriales --------------------------------------------------------------------
 for (const [from, to] of [
-  ['tiles', 'tiles'],
   ['ui', 'ui'],
   ['meta', 'meta'], // trofeos, insignias, sello y cofre (Fase 6)
 ]) {
