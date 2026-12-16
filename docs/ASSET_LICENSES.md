@@ -20,3 +20,4 @@ retocarlo a mano y no usarlo para el logo ni la marca.
 
 | Archivo o patrón | Autor | Fuente / URL | Licencia | Atribución | Fecha | Notas |
 |---|---|---|---|---|---|---|
+| `apps/client/android/app/src/main/res/**` | Ionic (plantilla de Capacitor) | https://github.com/ionic-team/capacitor | MIT | No | 2026-12-16 | Iconos y splash por defecto del APK de depuración. Se sustituyen con `pnpm icons` en la Fase 8 |

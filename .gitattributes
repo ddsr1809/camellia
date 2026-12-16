@@ -30,3 +30,7 @@ apps/client/public/assets/**/*.woff2 filter=lfs diff=lfs merge=lfs -text
 
 # Los SVG son texto: se quedan fuera de LFS para poder ver sus cambios en los diffs.
 *.svg text diff
+
+# Proyecto nativo Android (Capacitor): scripts de Windows con CRLF y el wrapper de Gradle binario.
+*.bat text eol=crlf
+*.jar binary

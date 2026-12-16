@@ -3,5 +3,8 @@ dist/
 coverage/
 art-source/
 apps/client/public/assets/
+# Proyectos nativos (Capacitor): los formatea Android Studio / Xcode.
+apps/client/android/
+apps/client/ios/
 # La documentación en Markdown se edita a mano (tablas en español sin realinear).
 **/*.md

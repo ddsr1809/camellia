@@ -253,7 +253,7 @@ Partidas, victorias por modo, mejor tiempo, pares totales, mejor combo, rachas d
 - Texto ≥ 18 pt lógicos y respeta la escala de fuente del sistema; los menús son HTML para que los lectores de pantalla funcionen.
 - **Reducir animaciones** (también respeta la preferencia del sistema).
 - Objetivos táctiles ≥ 48 dp; botón de pausa lejos de las fichas.
-- Deslizar tiene **alternativa por toques** (toda jugada que se logra deslizando se puede indicar también tocando la ficha y luego la celda de destino) [VALIDAR viabilidad en la Fase 3].
+- Deslizar tiene **alternativa por toques** (toda jugada que se logra deslizando se puede indicar también tocando la ficha y luego la celda de destino). Implementado en la Fase 3 (ADR-0006) [VALIDAR con usuarios].
 
 ---
 
@@ -276,5 +276,5 @@ Cuentas, nube, rankings, torneos, multijugador (Etapa D); iOS (Etapa C); web/esc
 | D3 | Arte en casa, por encargo o mixto | Mixto (ver guía de estilo §9) | ddsr1809, Fase 0 |
 | D4 | Desempate de parejas tras deslizar | La más cercana; empate → fila. **Implementado así en `core` (ADR-0005)**; se cambia en un solo sitio si el original difiere | Validar con el original |
 | D5 | ¿Progreso separado por modo? | Sí | Validar con el original |
-| D6 | Alternativa por toques al deslizar | Sí, si no complica la UI | Fase 3 (prueba con usuarios) |
+| D6 | Alternativa por toques al deslizar | **Implementada en la Fase 3:** tocar la ficha y después una celda vacía de su fila o columna (ADR-0006). Pendiente de validar con usuarios | Fase 3 (prueba con usuarios) |
 | D7 | Banner en el menú | No al lanzar | Fase 9 |

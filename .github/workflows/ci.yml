@@ -62,3 +62,41 @@ jobs:
           name: web-build
           path: apps/client/dist
           retention-days: 7
+
+  android-debug:
+    # APK de depuración para probar en teléfonos (Fase 3). Solo bajo demanda: Actions → CI →
+    # «Run workflow». Las builds firmadas (AAB) llegan en la Fase 8.
+    name: APK de depuración (Android)
+    if: github.event_name == 'workflow_dispatch'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Capacitor 8 compila con Java 21. El runner ya trae el SDK de Android (ANDROID_HOME).
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web + sync + assembleDebug
+        run: pnpm android:apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: camellia-tiles-debug-apk
+          path: apps/client/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

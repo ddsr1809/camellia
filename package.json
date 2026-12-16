@@ -12,6 +12,8 @@
     "dev": "pnpm --filter @mahjong/client dev",
     "build": "pnpm --filter @mahjong/client build",
     "preview": "pnpm --filter @mahjong/client preview",
+    "android:apk": "pnpm --filter @mahjong/client android:apk",
+    "android:open": "pnpm --filter @mahjong/client android:open",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

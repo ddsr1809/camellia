@@ -1,0 +1,8 @@
+{
+  "appId": "com.ddsr1809.camelliatiles",
+  "appName": "Camellia Tiles",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#3E6B5C"
+  }
+}

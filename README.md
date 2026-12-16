@@ -9,6 +9,8 @@ y eventos de temporada. Primero para Android, después iOS, luego en línea y ot
   `package.json`).
 - **Git LFS** para el arte y el audio: `git lfs install` una vez por máquina.
 - Opcional, solo para exportar assets: **ffmpeg** (audio).
+- Opcional, solo para Android: **JDK 21** y el **SDK de Android** (lo instala Android Studio;
+  `ANDROID_HOME` o `apps/client/android/local.properties` con `sdk.dir=…`).
 
 ## Empezar
 
@@ -18,12 +20,24 @@ pnpm install
 pnpm dev          # abre el juego en http://localhost:5173 (también accesible desde el teléfono en la misma red)
 ```
 
+## Android (APK de depuración)
+
+```bash
+pnpm android:apk    # build web + cap sync + gradlew assembleDebug
+adb install -r apps/client/android/app/build/outputs/apk/debug/app-debug.apk
+pnpm android:open   # abre el proyecto en Android Studio
+```
+
+Sin SDK local: GitHub → Actions → **CI** → «Run workflow» en `development` genera el artefacto
+`camellia-tiles-debug-apk`.
+
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
 | `pnpm dev` | Servidor de desarrollo del cliente (Vite) |
 | `pnpm build` / `pnpm preview` | Build web de producción en `apps/client/dist` y vista previa |
+| `pnpm android:apk` / `pnpm android:open` | APK de depuración / abrir en Android Studio |
 | `pnpm typecheck` | TypeScript estricto en todos los paquetes |
 | `pnpm lint` / `pnpm lint:fix` | ESLint |
 | `pnpm format` / `pnpm format:check` | Prettier |
@@ -42,7 +56,7 @@ packages/
   protocol/   Tipos cliente-servidor (Etapa D)
   platform/   Interfaces de plataforma + implementaciones web y mock
 apps/
-  client/     Juego: Phaser 4 (tablero) + capa de interfaz HTML
+  client/     Juego: Phaser 4 (tablero) + capa de interfaz HTML; android/ (Capacitor)
 art-source/   Fuentes de arte y audio (Git LFS)
 tools/        Scripts: assets, contraste
 docs/         GDD, guía de estilo, wireframes, KPIs, ADR, licencias de assets

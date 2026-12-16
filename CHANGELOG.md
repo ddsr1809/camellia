@@ -6,6 +6,28 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ## [Sin publicar]
 
 ### Añadido
+- **Fase 3 — Prototipo jugable (greybox)** (`apps/client`):
+  - Escena de juego con Phaser 4: tocar para seleccionar y emparejar, arrastrar con vista previa
+    de la pareja, ajuste a la cuadrícula y rebote; resistencia cuando no hay sitio.
+  - Alternativa por toques al arrastre: ficha seleccionada → celda vacía de su fila o columna
+    (GDD D6).
+  - Canvas en píxeles físicos (nítido en 2–3x) y tablero encajado en el hueco que deja el HUD;
+    16:9–21:9, tablets 4:3, horizontal y áreas seguras (también las de Capacitor en Android).
+  - Animaciones con tweens: reparto, selección, deslizamiento, salida del par, sacudida, rebote y
+    tablero atenuado al bloquearse. Respeta «reducir movimiento».
+  - HUD HTML (pausa, nivel, fichas restantes, tiempo) y ventanas de pausa (sonido y vibración),
+    victoria, bloqueo y consejos de los niveles 1 y 2, en es, en y pt-BR.
+  - Fichas placeholder dibujadas por código (forma distinta por familia) y sonidos placeholder
+    sintetizados con Web Audio; vibración por `@mahjong/platform`.
+  - `GameSession` (estado, cronómetro sin pausas, contadores para la prueba con usuarios),
+    niveles con semilla fija por número y bandas del GDD, progreso mínimo en el almacenamiento.
+  - Eventos `level_start`, `level_complete`, `level_blocked`, `level_quit`, `tutorial_step` y
+    `settings_changed`.
+  - Android con Capacitor 8.7 (`apps/client/android`), `pnpm android:apk` y job del CI bajo
+    demanda que publica el APK de depuración.
+  - `@mahjong/content`: catálogo del set clásico (`CLASSIC_TILES`), pares confusos y pool de tipos
+    para los primeros 50 niveles.
+  - Protocolo de prueba con usuarios (`docs/playtest-fase3.md`) y ADR 0006.
 - **Fase 2 — Núcleo de la lógica** (`@mahjong/core`):
   - Modelo `Tile`, `Board`, `Move` (tocar y deslizar) y reglas `canMatch`, `findMatches`,
     `findSlideMoves`, `getSlideRange`, `previewSlide` y `applyMove` (inmutable, con fichas

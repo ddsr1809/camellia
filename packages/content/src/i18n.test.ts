@@ -25,6 +25,6 @@ describe('i18n', () => {
 
   it('sustituye parámetros', () => {
     const t = createTranslator('es');
-    expect(t('boot.platform', { platform: 'web' })).toBe('Plataforma: web');
+    expect(t('hud.level', { level: 3 })).toBe('Nivel 3');
   });
 });

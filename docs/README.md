@@ -10,8 +10,9 @@
 | [`research/original-analysis.md`](research/original-analysis.md) | Lo que se sabe del juego de referencia + protocolo para la sesión de juego | Pendiente de la sesión |
 | [`style/palette.json`](style/palette.json) | Colores y pares de contraste (fuente única) | v1 |
 | [`style/sketches/`](style/sketches/) | Bocetos SVG: paleta, anatomía de ficha, primeras caras, logo provisional | v0.1 |
-| [`adr/`](adr/) | Decisiones técnicas (stack, monorepo, capa de plataforma, assets) | 0001–0004 |
-| [`ASSET_LICENSES.md`](ASSET_LICENSES.md) | Registro obligatorio de licencias de assets | Vacío (Fase 1) |
+| [`playtest-fase3.md`](playtest-fase3.md) | Protocolo y hoja de resultados de la prueba con usuarios del prototipo | Fase 3 |
+| [`adr/`](adr/) | Decisiones técnicas (stack, monorepo, plataforma, assets, núcleo, prototipo) | 0001–0006 |
+| [`ASSET_LICENSES.md`](ASSET_LICENSES.md) | Registro obligatorio de licencias de assets | Plantilla de Android (Fase 3) |
 
 Comprobar el contraste de la paleta: `node tools/check-contrast.mjs`.
 
@@ -41,3 +42,19 @@ Cuando todo esté marcado: merge `development` → `main` con la etiqueta `v0.0.
 - [ ] Comprobar que el CI pasa en GitHub tras el primer push a `development`
 
 Cuando esté todo marcado: merge `development` → `main` con la etiqueta `v0.1.0-fase1`.
+
+## Fase 3 — Prototipo jugable (greybox): estado
+
+- [x] Escena de juego con fichas de prueba dibujadas por código (42 tipos, forma distinta por familia)
+- [x] Tocar para seleccionar, arrastrar con vista previa, ajuste a la cuadrícula y rebote
+- [x] Alternativa por toques al arrastre (ficha → hueco en su fila o columna, GDD D6)
+- [x] Escalado responsivo (16:9–21:9, tablets 4:3, horizontal) con canvas nítido y áreas seguras
+- [x] Animaciones básicas con tweens (reparto, selección, deslizar, par, sacudida, rebote)
+- [x] HUD mínimo (pausa, nivel, fichas restantes, tiempo) y ventanas de victoria, bloqueo y pausa
+- [x] Sonidos placeholder sintetizados y vibración (web)
+- [x] Proyecto Android con Capacitor 8 y `pnpm android:apk` (+ job del CI bajo demanda)
+- [ ] Generar el APK y probarlo en un teléfono real
+- [ ] **Prueba con 3–5 personas** ([`playtest-fase3.md`](playtest-fase3.md)) y ajustar tamaños de ficha y tablero
+- [ ] Cerrar la decisión D6 del GDD y confirmar el `applicationId` provisional (antes de la Fase 8)
+
+Cuando esté todo marcado: merge `development` → `main` con la etiqueta `v0.3.0-fase3` (hito M1).

@@ -1,18 +1,29 @@
 # @mahjong/client
 
 Cliente del juego: **Phaser 4** dibuja el tablero y los efectos; la **capa HTML** (`#ui`, encima
-del canvas) muestra menús y textos (docs/adr/0001).
+del canvas) muestra el HUD, los menús y los textos (docs/adr/0001 y 0006).
 
 | Archivo | Qué hace |
 |---|---|
 | `index.html` | Contenedores `#game` (canvas) y `#ui` (HTML), viewport con áreas seguras |
-| `src/main.ts` | Arranque: idioma, tema, plataforma, Phaser y capa UI |
+| `src/main.ts` | Arranque y controlador: idioma, plataforma, canvas HiDPI, partida, ventanas, ciclo de vida |
 | `src/theme.ts` | Paleta desde `docs/style/palette.json` (Phaser y variables CSS) |
-| `src/scenes/BootScene.ts` | Escena vacía de la Fase 1 |
-| `src/ui/` | Capa de interfaz HTML y estilos |
+| `src/scenes/GameScene.ts` | Tablero: sprites, tocar, arrastrar con vista previa, animaciones |
+| `src/game/session.ts` | `GameSession`: tablero, movimientos, cronómetro y contadores (sin Phaser) |
+| `src/game/levels.ts` | Semilla y parámetros de cada nivel (bandas del GDD §6) |
+| `src/game/layout.ts` | Tamaño y posición del tablero dentro del hueco del HUD |
+| `src/game/gestures.ts` | Dirección, ajuste a la cuadrícula y alternativa por toques del arrastre |
+| `src/game/progress.ts` | Progreso mínimo del prototipo (lo sustituye el guardado de la Fase 5) |
+| `src/render/placeholderTiles.ts` | Fichas y brillos placeholder dibujados por código |
+| `src/audio/placeholderSfx.ts` | Sonidos placeholder sintetizados con Web Audio |
+| `src/ui/` | HUD, ventanas y estilos |
 | `public/assets/` | Assets exportados por `pnpm assets:build` |
+| `capacitor.config.json`, `android/` | App Android (Capacitor 8). `applicationId` provisional |
 
-Durante el desarrollo, `window.__mahjong` da acceso a `game`, `platform` y `locale` desde la
+`?level=N` en la URL abre un nivel concreto (pruebas con usuarios). Durante el desarrollo,
+`window.__mahjong` da acceso a `game`, `platform`, `locale`, `startLevel(n)` y `session()` desde la
 consola del navegador.
 
-Los proyectos nativos (`android/`, `ios/`) se añaden con Capacitor en las Fases 8 y 13.
+**Android:** `pnpm android:apk` genera `android/app/build/outputs/apk/debug/app-debug.apk` (requiere
+JDK 21 y el SDK de Android). `android/app/src/main/assets/public` lo regenera `cap sync`; no se
+edita a mano. El proyecto de iOS se añade en la Fase 13.

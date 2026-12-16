@@ -24,7 +24,7 @@ La búsqueda muestra muchos juegos con estas palabras, así que no sirven como m
 | 3 | Chá Tiles | "Chá" = té en portugués y en chino (茶 chá) | Sin resultados de juegos | Medio-alto: la tilde complica dominio y paquete; "chatiles" se lee raro |
 
 **Recomendación: Camellia Tiles.**
-- Paquete Android: `com.<tu-dominio>.camelliatiles` (definitivo e **inmutable** tras publicar).
+- Paquete Android: `com.<tu-dominio>.camelliatiles` (definitivo e **inmutable** tras publicar). El APK de depuración de la Fase 3 usa `com.ddsr1809.camelliatiles` de forma **provisional**; confirmarlo o cambiarlo antes de la primera subida a Google Play (Fase 8).
 - Dominios a comprobar: `camelliatiles.com`, `camelliatiles.app`, `camelliatiles.game`.
 - Redes: `@camelliatiles` (Instagram, TikTok, YouTube, Facebook).
 - Mascota opcional: un **gato** o un **panda rojo** con una camelia (para la revisión 4.3 y para las celebraciones).
