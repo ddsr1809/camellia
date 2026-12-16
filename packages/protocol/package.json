@@ -1,0 +1,14 @@
+{
+  "name": "@mahjong/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tipos compartidos entre el cliente y el servidor en línea (Etapa D).",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

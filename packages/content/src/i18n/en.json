@@ -1,0 +1,8 @@
+{
+  "app.title": "Camellia Tiles",
+  "app.tagline": "Match tiles at your own pace",
+  "boot.loading": "Loading…",
+  "boot.ready": "Technical base ready",
+  "boot.phase": "Phase 1: the game arrives in the next phases.",
+  "boot.platform": "Platform: {platform}"
+}

@@ -1,0 +1,32 @@
+# Normaliza finales de línea en texto.
+* text=auto eol=lf
+
+# ---------------------------------------------------------------------------------------------
+# Git LFS (docs/adr/0004). Requiere `git lfs install` una vez por máquina.
+# Fuentes de arte y audio binarias:
+art-source/**/*.kra filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.psd filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.afdesign filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.afphoto filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.fig filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.png filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.webp filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.wav filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.flac filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.aif filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.aiff filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.rpp filter=lfs diff=lfs merge=lfs -text
+art-source/**/*.aup3 filter=lfs diff=lfs merge=lfs -text
+# Assets exportados (los genera `pnpm assets:build`):
+apps/client/public/assets/**/*.png filter=lfs diff=lfs merge=lfs -text
+apps/client/public/assets/**/*.webp filter=lfs diff=lfs merge=lfs -text
+apps/client/public/assets/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+apps/client/public/assets/**/*.m4a filter=lfs diff=lfs merge=lfs -text
+apps/client/public/assets/**/*.ogg filter=lfs diff=lfs merge=lfs -text
+apps/client/public/assets/**/*.woff2 filter=lfs diff=lfs merge=lfs -text
+
+# Los SVG son texto: se quedan fuera de LFS para poder ver sus cambios en los diffs.
+*.svg text diff

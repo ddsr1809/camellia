@@ -272,7 +272,7 @@ Cuentas, nube, rankings, torneos, multijugador (Etapa D); iOS (Etapa C); web/esc
 | # | Decisión | Propuesta | Quién/cuándo |
 |---|---|---|---|
 | D1 | Nombre definitivo | Camellia Tiles (ver `naming.md`) | ddsr1809, Fase 0 |
-| D2 | Stack (TS + Phaser 4 + Capacitor) | Confirmar y registrar como ADR-0001 | ddsr1809, inicio Fase 1 |
+| D2 | Stack (TS + Phaser 4 + Capacitor) | **Decidido:** registrado en `docs/adr/0001-stack-tecnologico.md` | ddsr1809, Fase 1 |
 | D3 | Arte en casa, por encargo o mixto | Mixto (ver guía de estilo §9) | ddsr1809, Fase 0 |
 | D4 | Desempate de parejas tras deslizar | La más cercana; empate → fila | Validar con el original |
 | D5 | ¿Progreso separado por modo? | Sí | Validar con el original |

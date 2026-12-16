@@ -1,0 +1,39 @@
+{
+  "name": "mahjong",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Camellia Tiles (nombre provisional): puzzle de emparejar fichas tipo mahjong.",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @mahjong/client dev",
+    "build": "pnpm --filter @mahjong/client build",
+    "preview": "pnpm --filter @mahjong/client preview",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "assets:build": "node tools/assets/build.mjs",
+    "assets:check": "node tools/assets/check.mjs",
+    "contrast": "node tools/check-contrast.mjs",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm assets:check && pnpm contrast"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

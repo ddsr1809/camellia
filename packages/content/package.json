@@ -1,0 +1,14 @@
+{
+  "name": "@mahjong/content",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Contenido como datos: textos i18n y, más adelante, niveles, eventos, trofeos y temas.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

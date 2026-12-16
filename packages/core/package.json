@@ -1,0 +1,14 @@
+{
+  "name": "@mahjong/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reglas, tablero, solver, generador, RNG con semilla y puntuación. Lógica pura, cero dependencias.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

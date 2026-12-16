@@ -1,0 +1,8 @@
+{
+  "app.title": "Camellia Tiles",
+  "app.tagline": "Combine peças com calma",
+  "boot.loading": "Carregando…",
+  "boot.ready": "Base técnica pronta",
+  "boot.phase": "Fase 1: o jogo chega nas próximas fases.",
+  "boot.platform": "Plataforma: {platform}"
+}

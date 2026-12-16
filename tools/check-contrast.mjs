@@ -32,6 +32,8 @@ for (const { fg, bg, min, label } of palette.checks) {
   const r = ratio(resolve(fg), resolve(bg));
   const ok = r >= min;
   if (!ok) failures++;
-  console.log(`${ok ? 'OK  ' : 'FAIL'} ${r.toFixed(2)}:1 (mín ${min}:1)  ${label ?? `${fg} sobre ${bg}`}`);
+  console.log(
+    `${ok ? 'OK  ' : 'FAIL'} ${r.toFixed(2)}:1 (mín ${min}:1)  ${label ?? `${fg} sobre ${bg}`}`,
+  );
 }
 process.exit(failures ? 1 : 0);

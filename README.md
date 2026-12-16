@@ -1,1 +1,59 @@
-# camellia
+# Camellia Tiles (nombre provisional)
+
+Puzzle relajante de emparejar fichas tipo mahjong, con fichas grandes y texto legible, reto diario
+y eventos de temporada. Primero para Android, después iOS, luego en línea y otras plataformas.
+
+## Requisitos
+
+- **Node.js 22** (ver `.nvmrc`) y **pnpm 10** (`corepack enable` activa la versión fijada en
+  `package.json`).
+- **Git LFS** para el arte y el audio: `git lfs install` una vez por máquina.
+- Opcional, solo para exportar assets: **ffmpeg** (audio).
+
+## Empezar
+
+```bash
+git checkout development
+pnpm install
+pnpm dev          # abre el juego en http://localhost:5173 (también accesible desde el teléfono en la misma red)
+```
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm dev` | Servidor de desarrollo del cliente (Vite) |
+| `pnpm build` / `pnpm preview` | Build web de producción en `apps/client/dist` y vista previa |
+| `pnpm typecheck` | TypeScript estricto en todos los paquetes |
+| `pnpm lint` / `pnpm lint:fix` | ESLint |
+| `pnpm format` / `pnpm format:check` | Prettier |
+| `pnpm test` / `pnpm test:watch` | Pruebas con Vitest |
+| `pnpm assets:build` | Exporta `art-source/` → `apps/client/public/assets/` |
+| `pnpm assets:check` | Valida nombres, tamaños, presupuesto y licencias de los assets |
+| `pnpm contrast` | Comprueba el contraste WCAG de la paleta |
+| `pnpm check` | Todo lo anterior (menos el build), como el CI |
+
+## Estructura
+
+```
+packages/
+  core/       Reglas, tablero, solver, generador, RNG, puntuación (sin dependencias)
+  content/    Textos i18n (es, en, pt-BR) y, más adelante, niveles, eventos y temas
+  protocol/   Tipos cliente-servidor (Etapa D)
+  platform/   Interfaces de plataforma + implementaciones web y mock
+apps/
+  client/     Juego: Phaser 4 (tablero) + capa de interfaz HTML
+art-source/   Fuentes de arte y audio (Git LFS)
+tools/        Scripts: assets, contraste
+docs/         GDD, guía de estilo, wireframes, KPIs, ADR, licencias de assets
+```
+
+## Flujo de trabajo
+
+- Solo hay dos ramas: **`development`** (todo el trabajo) y **`main`** (lo publicado). Al cerrar
+  una fase: merge `development` → `main` y etiqueta.
+- Commits convencionales (`feat:`, `fix:`, `chore:`, `docs:`, `art:`…).
+- El CI (GitHub Actions) ejecuta formato, lint, tipos, pruebas, assets, contraste y build web en
+  cada push a `development` y `main`.
+- Decisiones técnicas en [`docs/adr/`](docs/adr/); el resto de la documentación en
+  [`docs/README.md`](docs/README.md).

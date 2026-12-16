@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [development, main]
+  pull_request:
+    branches: [development, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, tipos, pruebas, assets y build web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Sin descargar Git LFS: assets:check entiende los punteros y no gasta cuota de LFS.
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6 # usa la versión de "packageManager" en package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Formato (Prettier)
+        run: pnpm format:check
+
+      - name: Lint (ESLint)
+        run: pnpm lint
+
+      - name: Tipos (TypeScript)
+        run: pnpm typecheck
+
+      - name: Pruebas (Vitest)
+        run: pnpm test
+
+      - name: Assets (nombres, tamaños, presupuesto y licencias)
+        run: pnpm assets:check
+
+      - name: Contraste de la paleta
+        run: pnpm contrast
+
+      - name: Build web
+        run: pnpm build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-build
+          path: apps/client/dist
+          retention-days: 7

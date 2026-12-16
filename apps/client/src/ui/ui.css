@@ -1,0 +1,102 @@
+/*
+ * Estilos de la capa HTML. Los colores llegan como variables CSS desde docs/style/palette.json
+ * (src/theme.ts). Tamaños en rem para respetar la escala de texto del sistema.
+ */
+
+:root {
+  --font-body: 'Atkinson Hyperlegible', 'Nunito', 'Noto Sans', system-ui, sans-serif;
+  --font-size-body: 1.125rem; /* 18 px con la escala por defecto: mínimo de la guía de estilo */
+  --radius: 1rem;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-table);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+}
+
+#game,
+#ui {
+  position: fixed;
+  inset: 0;
+}
+
+#game canvas {
+  display: block;
+}
+
+/* La capa UI no bloquea el tablero salvo en sus propios elementos. */
+#ui {
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-top) + 1rem) calc(var(--safe-right) + 1rem)
+    calc(var(--safe-bottom) + 1rem) calc(var(--safe-left) + 1rem);
+  pointer-events: none;
+}
+
+#ui > * {
+  pointer-events: auto;
+}
+
+.boot-panel {
+  max-width: 28rem;
+  padding: 1.5rem 2rem;
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 25%);
+  text-align: center;
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+}
+
+.boot-title {
+  margin: 0 0 0.25rem;
+  color: var(--color-jade);
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.boot-tagline {
+  margin: 0 0 1rem;
+  color: var(--color-ink-soft);
+}
+
+.boot-status {
+  margin: 0;
+  font-weight: 700;
+}
+
+.boot-detail {
+  margin: 0.5rem 0 0;
+  color: var(--color-ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+dist/
+coverage/
+art-source/
+apps/client/public/assets/
+# La documentación en Markdown se edita a mano (tablas en español sin realinear).
+**/*.md

@@ -1,0 +1,34 @@
+# art-source
+
+Archivos **fuente editables** de arte y audio (plan maestro §6.10). Lo que usa el juego se genera
+con `pnpm assets:build` en `apps/client/public/assets/`; nunca se edita a mano.
+
+Los binarios (`.kra`, `.psd`, `.png`, `.wav`…) van en **Git LFS** (ver `.gitattributes` y
+`docs/adr/0004-assets-y-git-lfs.md`). Antes de añadir el primero, en cada máquina:
+
+```bash
+git lfs install
+```
+
+| Carpeta | Contenido | Formato fuente | Se exporta a |
+|---|---|---|---|
+| `tiles/classic/` | 42 caras del set clásico | SVG | `assets/tiles/*.png` @2x/@3x |
+| `tiles/high-contrast/` | 42 caras de alto contraste | SVG | `assets/tiles/*.png` @2x/@3x |
+| `ui/` | Iconos y componentes de interfaz | SVG (o `.fig` como referencia) | `assets/ui/*.png` @2x/@3x |
+| `backgrounds/` | Fondos | `.kra`/`.psd` + PNG exportado | `assets/bg/*.webp` |
+| `postcards/` | Postales de eventos | `.kra`/`.psd` + PNG exportado | `assets/bg/*.webp` |
+| `audio/sfx/` | Efectos | WAV 44,1 kHz | `assets/audio/*.m4a` (mono) |
+| `audio/music/` | Música | WAV estéreo | `assets/audio/*.m4a` (estéreo) |
+
+## Convenciones
+
+- **Nombres**: minúsculas, `snake_case` y prefijo por tipo: `tile_bamboo_03`, `tile_dragon_red`,
+  `ui_btn_primary`, `ui_icon_hint`, `bg_garden_day`, `fx_spark`, `sfx_match_01`,
+  `mus_game_calm_02`, `trophy_2027_01_gold`, `postcard_xmas_04`. Sufijo `.9` para imágenes 9-slice
+  (`ui_panel_main.9.svg`). `pnpm assets:check` lo comprueba.
+- **SVG a tamaño lógico (1x)**: el `width`/`height` del SVG es el tamaño en dp. La exportación lo
+  multiplica por 2 y 3. Ejemplo: cara de ficha 80×100 → 160×200 @2x y 240×300 @3x.
+- **Raster**: los archivos `.kra`/`.psd` se guardan junto a un PNG exportado con el mismo nombre
+  (`bg_garden_day.kra` + `bg_garden_day.png`); el script convierte el PNG.
+- **Licencias**: todo archivo nuevo necesita su fila en `docs/ASSET_LICENSES.md` antes del commit;
+  si no, `pnpm assets:check` (y el CI) fallan.

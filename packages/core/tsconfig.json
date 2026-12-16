@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Sin DOM ni Node: el núcleo debe correr igual en el cliente, el servidor y las pruebas.
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src"]
+}
