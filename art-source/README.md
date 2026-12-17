@@ -17,6 +17,7 @@ git lfs install
 | `ui/` | Iconos y componentes de interfaz | SVG (o `.fig` como referencia) | `assets/ui/*.png` @2x/@3x |
 | `meta/` | Metajuego: trofeos mensuales (`trophies/`), iconos de insignias (`badges/`), sello del reto y cofre | SVG | `assets/meta/*.png` @2x/@3x |
 | `backgrounds/` | Fondos (menú, calendario y los 3 de juego: `bg_game_*`) | SVG, o `.kra`/`.psd` + PNG exportado | SVG: se usa tal cual; PNG: `assets/bg/*.webp` |
+| `brand/` | Logo final: símbolo a color (`logo_symbol`) y de una tinta (`logo_symbol_mono`), logos horizontal y vertical, claros y oscuros | SVG (texto convertido a trazos) | Iconos y splash de Android con `pnpm icons` (Fase 8) |
 | `postcards/` | Postales de eventos | `.kra`/`.psd` + PNG exportado | `assets/bg/*.webp` |
 | `audio/sfx/` | Efectos grabados o encargados (los de lanzamiento se sintetizan, ADR-0010) | WAV 44,1 kHz | `assets/audio/*.m4a` (mono) |
 | `audio/music/` | Música grabada o encargada (la de lanzamiento se sintetiza, ADR-0010) | WAV estéreo | `assets/audio/*.m4a` (estéreo) |
@@ -44,3 +45,13 @@ el de la base elegida.
   (sin trofeo) con CSS, así no hacen falta 36 archivos (plan §6.6).
 - **Licencias**: todo archivo nuevo necesita su fila en `docs/ASSET_LICENSES.md` antes del commit;
   si no, `pnpm assets:check` (y el CI) fallan.
+
+## Logo e iconos de la app
+
+`brand/logo_symbol.svg` es la fuente única del icono y del splash: `pnpm icons`
+(`tools/icons/icons.mjs`) genera desde él (y desde `logo_symbol_mono.svg`) todos los recursos de
+Android en `apps/client/android/app/src/main/res/`; `pnpm icons:check` (también en el CI) falla si
+falta alguno o tiene otro tamaño. La ficha ocupa x 36–164, y 20–180 de la retícula de 200×200: no
+moverla sin revisar las zonas seguras del script. Los logos horizontal y vertical llevan una copia
+del símbolo y el texto ya convertido a trazos (Nunito ExtraBold): si cambia el símbolo, se
+actualizan a mano.

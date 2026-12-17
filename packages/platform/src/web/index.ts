@@ -1,5 +1,6 @@
 import {
   unavailableAds,
+  unavailableAppShell,
   unavailableAuth,
   unavailableIap,
   unavailableLeaderboards,
@@ -36,6 +37,7 @@ export function createWebPlatform(options: WebPlatformOptions = {}): Platform {
     notifications: unavailableNotifications,
     share: createWebShare(),
     lifecycle: createWebLifecycle(),
+    app: unavailableAppShell,
   };
 }
 

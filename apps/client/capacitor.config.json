@@ -4,5 +4,21 @@
   "webDir": "dist",
   "android": {
     "backgroundColor": "#3E6B5C"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "LIGHT"
+    },
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchFadeOutDuration": 250,
+      "backgroundColor": "#3E6B5C"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_camellia",
+      "iconColor": "#2A7464"
+    }
   }
 }

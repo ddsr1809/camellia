@@ -3,9 +3,21 @@ name: CI
 on:
   push:
     branches: [development, main]
+    # Etiquetas de versión (vX.Y.Z[-sufijo]): además del check, generan el AAB firmado (Fase 8).
+    tags: ['v*']
   pull_request:
     branches: [development, main]
   workflow_dispatch:
+    inputs:
+      android:
+        description: 'Build de Android'
+        type: choice
+        options: [debug, release, ninguna]
+        default: debug
+      build:
+        description: 'Número de subida de la misma versión (0–99, suma al versionCode)'
+        type: string
+        default: '0'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -57,6 +69,9 @@ jobs:
       - name: Caras de las fichas al día con su generador
         run: pnpm art:check
 
+      - name: Iconos y splash de Android generados
+        run: pnpm icons:check
+
       - name: Contraste de la paleta
         run: pnpm contrast
 
@@ -74,9 +89,9 @@ jobs:
 
   android-debug:
     # APK de depuración para probar en teléfonos (Fase 3). Solo bajo demanda: Actions → CI →
-    # «Run workflow». Las builds firmadas (AAB) llegan en la Fase 8.
+    # «Run workflow» con «debug».
     name: APK de depuración (Android)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.android == 'debug'
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -109,3 +124,76 @@ jobs:
           name: camellia-tiles-debug-apk
           path: apps/client/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+  android-release:
+    # AAB firmado con la clave de subida para Google Play (Fase 8, docs/android-release.md). Se
+    # genera al subir una etiqueta `v*` o bajo demanda con «release». La clave vive en los secretos
+    # del repositorio, nunca en Git; Google la sustituye por la de Play App Signing al publicar.
+    name: AAB de release (Android)
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.android == 'release')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Versión (versionCode y versionName)
+        id: version
+        run: node tools/android/version.mjs --build "${BUILD_NUMBER:-0}" >> "$GITHUB_OUTPUT"
+        env:
+          BUILD_NUMBER: ${{ inputs.build }}
+
+      - name: Clave de subida
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Falta el secreto ANDROID_UPLOAD_KEYSTORE_BASE64 (ver docs/android-release.md)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+
+      - name: Build web + sync + bundleRelease
+        run: pnpm android:aab
+        env:
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.versionCode }}
+          ANDROID_VERSION_NAME: ${{ steps.version.outputs.versionName }}
+          ANDROID_UPLOAD_STORE_FILE: ${{ runner.temp }}/upload.jks
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+
+      - name: Comprobar la firma del AAB
+        run: |
+          AAB=apps/client/android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$AAB" | tee /tmp/verify.txt
+          grep -q "jar verified" /tmp/verify.txt
+
+      - name: Borrar la clave del runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: camellia-tiles-${{ steps.version.outputs.versionName }}-${{ steps.version.outputs.versionCode }}-aab
+          path: apps/client/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30

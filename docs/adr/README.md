@@ -18,3 +18,4 @@ Para crear uno: copiar `0000-plantilla.md` con el siguiente número y un título
 | [0008](0008-progresion-modos-y-guardado.md) | Curva de niveles por modo, guardado versionado, menús, tutorial interactivo y tiempo límite de Experto | Aceptada |
 | [0009](0009-reto-diario-trofeos-y-logros.md) | Reto diario sin servidor, calendario, trofeos mensuales, logros, monedas y recordatorio | Aceptada |
 | [0010](0010-arte-audio-accesibilidad-e-idiomas.md) | Arte final por código y SVG (sin atlas), audio sintetizado, ajustes de accesibilidad, temas e idioma elegible | Aceptada |
+| [0011](0011-integracion-nativa-android.md) | Integración nativa Android: plataforma Capacitor, guardado nativo con migración, splash, borde a borde, firma, versión, AAB en el CI e iconos | Aceptada |

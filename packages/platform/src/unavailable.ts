@@ -1,5 +1,6 @@
 import type {
   AdsService,
+  AppShellService,
   AnalyticsService,
   AuthService,
   HapticsService,
@@ -86,4 +87,10 @@ export const unavailableLifecycle: LifecycleService = {
   onPause: () => noop,
   onResume: () => noop,
   onBackButton: () => noop,
+};
+
+export const unavailableAppShell: AppShellService = {
+  available: false,
+  ready: resolved,
+  setSystemBars: resolved,
 };

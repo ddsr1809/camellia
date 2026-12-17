@@ -11,8 +11,9 @@
 | [`style/palette.json`](style/palette.json) | Colores y pares de contraste (fuente única) | v1 |
 | [`style/sketches/`](style/sketches/) | Bocetos SVG: paleta, anatomía de ficha, primeras caras, logo provisional | v0.1 |
 | [`playtest-fase3.md`](playtest-fase3.md) | Protocolo y hoja de resultados de la prueba con usuarios del prototipo | Fase 3 |
-| [`adr/`](adr/) | Decisiones técnicas (stack, monorepo, plataforma, assets, núcleo, prototipo) | 0001–0006 |
-| [`ASSET_LICENSES.md`](ASSET_LICENSES.md) | Registro obligatorio de licencias de assets | Plantilla de Android (Fase 3) |
+| [`android-release.md`](android-release.md) | Clave de subida, secretos del CI, versiones y AAB para Google Play | Fase 8 |
+| [`adr/`](adr/) | Decisiones técnicas (stack, monorepo, plataforma, assets, núcleo, prototipo… integración Android) | 0001–0011 |
+| [`ASSET_LICENSES.md`](ASSET_LICENSES.md) | Registro obligatorio de licencias de assets | Al día (Fase 8) |
 
 Comprobar el contraste de la paleta: `node tools/check-contrast.mjs`.
 
@@ -58,3 +59,20 @@ Cuando esté todo marcado: merge `development` → `main` con la etiqueta `v0.1.
 - [ ] Cerrar la decisión D6 del GDD y confirmar el `applicationId` provisional (antes de la Fase 8)
 
 Cuando esté todo marcado: merge `development` → `main` con la etiqueta `v0.3.0-fase3` (hito M1).
+
+## Fase 8 — Integración nativa Android: estado
+
+- [x] Capacitor Android con target API 36 (compileSdk 36, minSdk 24)
+- [x] `@mahjong/platform/capacitor`: Preferences (con migración del `localStorage` de los APK anteriores), Haptics, App (pausa, reanudación y "atrás"), Local Notifications (canal propio, aviso inexacto), Share, Splash Screen, Screen Orientation y SystemBars
+- [x] Pantalla de borde a borde con áreas seguras (`--safe-area-inset-*`) e iconos de las barras según el fondo
+- [x] Pausar y guardar al ir a segundo plano; "atrás" en el menú deja la app en segundo plano
+- [x] Splash de Android 12+ que se quita al ver la primera pantalla
+- [x] Firma con la clave de subida (Play App Signing) desde secretos o `keystore.properties`, nunca en Git
+- [x] AAB firmado en el CI con cada etiqueta `v*` y versión calculada desde la etiqueta
+- [x] Logo final, icono adaptativo (frente, fondo y monocromo), iconos de Android 7, splash e icono de notificación con `pnpm icons`
+- [ ] Crear la clave de subida y los 4 secretos del repositorio ([`android-release.md`](android-release.md))
+- [ ] Confirmar el `applicationId` `com.ddsr1809.camelliatiles` (no se puede cambiar tras la primera subida a Play)
+- [ ] Instalar el APK en teléfonos reales: splash, borde a borde, "atrás", aviso diario, iconos temáticos y migración del guardado
+
+Cuando esté todo marcado: merge `development` → `main` con la etiqueta `v0.8.0-fase8` (genera el
+primer AAB firmado).

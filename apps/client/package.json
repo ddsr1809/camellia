@@ -11,11 +11,19 @@
     "typecheck": "tsc -p tsconfig.json",
     "android:sync": "vite build && cap sync android",
     "android:open": "cap open android",
-    "android:apk": "vite build && cap sync android && cd android && ./gradlew assembleDebug"
+    "android:apk": "vite build && cap sync android && cd android && ./gradlew assembleDebug",
+    "android:aab": "vite build && cap sync android && cd android && ./gradlew bundleRelease"
   },
   "dependencies": {
     "@capacitor/android": "~8.7.1",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "~8.7.1",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/preferences": "^8.0.1",
+    "@capacitor/screen-orientation": "^8.0.2",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
     "@mahjong/content": "workspace:*",
     "@mahjong/core": "workspace:*",
     "@mahjong/platform": "workspace:*",

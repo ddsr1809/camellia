@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copia de seguridad automática de Android 6–11 (android:fullBackupContent). Solo se copia el
+    guardado del juego (@capacitor/preferences → shared_prefs). La caché del WebView no se copia.
+-->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+</full-backup-content>

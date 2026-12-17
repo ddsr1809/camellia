@@ -30,7 +30,8 @@ import {
   type TrophyTier,
   weekdayOf,
 } from '@mahjong/core';
-import type { AnalyticsParams } from '@mahjong/platform';
+import type { AnalyticsParams, DailyNotification } from '@mahjong/platform';
+import { createCapacitorPlatform, isNativeApp } from '@mahjong/platform/capacitor';
 import { createWebPlatform } from '@mahjong/platform/web';
 import { AUTO, Game, Scale } from 'phaser';
 import { AudioEngine } from './audio/engine';
@@ -135,8 +136,10 @@ const shortMonthFormat = new Intl.DateTimeFormat(locale, { month: 'short' });
 const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
 const clockFormat = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
 
-// Fase 8: aquí se elegirá la plataforma (Capacitor en Android/iOS, web en el navegador).
-const platform = createWebPlatform({ debugAnalytics: import.meta.env.DEV });
+// Capacitor en la app nativa (Fase 8, ADR-0011) y el navegador en el resto.
+const platform = isNativeApp()
+  ? createCapacitorPlatform({ debugAnalytics: import.meta.env.DEV })
+  : createWebPlatform({ debugAnalytics: import.meta.env.DEV });
 const audio = new AudioEngine();
 const sfx = createSfx(audio);
 const music = createMusic(audio);
@@ -196,7 +199,15 @@ const hud = createHud(root, t, locale, {
   onShuffle: () => useShuffle(false),
   onUndo: () => useUndo(),
 });
-const screens = createScreens(root, t, locale, (name) => uiSound(name));
+// Pantallas de menú sobre papel (claras) y tablero sobre el fondo del tema (oscuro): el color de
+// los iconos de las barras del sistema sigue a lo que hay detrás.
+const screens = createScreens(
+  root,
+  t,
+  locale,
+  (name) => uiSound(name),
+  (screen) => void platform.app.setSystemBars(screen === null ? 'dark' : 'light'),
+);
 hud.setLoading(t('boot.loading'));
 
 const scene = new GameScene(
@@ -207,7 +218,8 @@ const scene = new GameScene(
         rules: CORE_RULES_VERSION,
         curve: LEVEL_CURVE_VERSION,
       });
-      void boot();
+      // El splash nativo se quita cuando ya se ve la primera pantalla (o si el arranque falla).
+      void boot().finally(() => void platform.app.ready());
     },
     getBoardArea: () => {
       const r = hud.boardSlot.getBoundingClientRect();
@@ -263,6 +275,8 @@ void document.fonts?.ready.then(() => scene.refreshArt());
 if (query.has('perf')) startPerfOverlay();
 
 setInterval(() => tickClock(), 250);
+// Red de seguridad: si el motor no llega a arrancar, el splash nativo no se queda para siempre.
+setTimeout(() => void platform.app.ready(), 8000);
 
 function requireStore(): SaveStore {
   if (!store) throw new Error('El guardado aún no está listo');
@@ -926,18 +940,28 @@ function reminderTime(): string {
   return clockFormat.format(new Date(2024, 0, 1, REMINDER.hour, REMINDER.minute));
 }
 
+/** El aviso diario en el idioma actual, en su propio canal de Android ("Reto diario"). */
+function reminderNotification(): DailyNotification {
+  return {
+    id: REMINDER.id,
+    title: t('notification.dailyTitle'),
+    body: t('notification.dailyBody'),
+    hour: REMINDER.hour,
+    minute: REMINDER.minute,
+    channel: {
+      id: 'daily_reminder',
+      name: t('notification.channelName'),
+      description: t('notification.channelDescription'),
+    },
+  };
+}
+
 /** Vuelve a programar el aviso al abrir (textos en el idioma actual) si está activado. */
 async function refreshReminder(): Promise<void> {
   const s = requireStore();
   if (!s.data.settings.dailyReminder || !platform.notifications.available) return;
   try {
-    await platform.notifications.scheduleDaily({
-      id: REMINDER.id,
-      title: t('notification.dailyTitle'),
-      body: t('notification.dailyBody'),
-      hour: REMINDER.hour,
-      minute: REMINDER.minute,
-    });
+    await platform.notifications.scheduleDaily(reminderNotification());
   } catch (error) {
     console.warn('[recordatorio] no se pudo programar', error);
   }
@@ -953,13 +977,7 @@ async function setReminder(on: boolean, source: 'settings' | 'offer'): Promise<b
       const permission = await notifications.requestPermission();
       const result =
         permission === 'granted'
-          ? await notifications.scheduleDaily({
-              id: REMINDER.id,
-              title: t('notification.dailyTitle'),
-              body: t('notification.dailyBody'),
-              hour: REMINDER.hour,
-              minute: REMINDER.minute,
-            })
+          ? await notifications.scheduleDaily(reminderNotification())
           : { status: 'denied' as const };
       ok = result.status === 'scheduled';
     } else {
@@ -2173,7 +2191,8 @@ platform.lifecycle.onBackButton(() => {
     showMenu();
     return true;
   }
-  // En el menú, el sistema decide (salir de la app). La confirmación nativa llega en la Fase 8.
+  // En el menú no se consume: la plataforma decide (en Android, la app pasa a segundo plano sin
+  // cerrarse; en la web, nada).
   if (screen === 'menu' || !store) return false;
   openPause();
   return true;

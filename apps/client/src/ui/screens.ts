@@ -292,6 +292,8 @@ export function createScreens(
   t: Translate,
   locale: string,
   sound: (name: UiSound) => void,
+  /** Se llama al mostrar una pantalla (su nombre) o al ocultarlas (`null`). */
+  onChange: (screen: ScreenName | null) => void = () => undefined,
 ): Screens {
   const numbers = new Intl.NumberFormat(locale);
   const layer = el('div', 'screen');
@@ -306,6 +308,7 @@ export function createScreens(
     layer.hidden = false;
     layer.dataset.screen = name;
     current = name;
+    onChange(name);
     content.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
   };
 
@@ -959,6 +962,7 @@ export function createScreens(
       layer.replaceChildren();
       delete layer.dataset.screen;
       current = null;
+      onChange(null);
     },
 
     current: () => current,

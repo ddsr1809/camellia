@@ -6,6 +6,38 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ## [Sin publicar]
 
 ### Añadido
+- **Fase 8 — Integración nativa Android** (ADR-0011):
+  - `@mahjong/platform/capacitor` con `createCapacitorPlatform()` e `isNativeApp()`; el juego la usa
+    dentro de la app y la plataforma web en el navegador.
+  - **Guardado nativo** con `@capacitor/preferences`. El primer arranque copia el progreso del
+    `localStorage` de los APK anteriores sin pisar nada (el original se conserva). Copia de
+    seguridad de Android y transferencia a un teléfono nuevo limitadas al guardado.
+  - Vibración nativa (`@capacitor/haptics`), hoja de compartir del sistema (`@capacitor/share`).
+  - Ciclo de vida con `@capacitor/app`: pausa y guardado al ir a segundo plano; "atrás" en el menú
+    deja la app en segundo plano sin cerrarla. Atrás predictivo activado.
+  - Recordatorio diario con `@capacitor/local-notifications` en su propio canal ("Reto diario",
+    traducido), como alarma inexacta y sin el permiso de alarmas exactas.
+  - Splash de Android 12+ con el símbolo del logo sobre el color del tapete; el juego lo quita al
+    mostrar la primera pantalla.
+  - Pantalla de borde a borde (`SystemBars` de Capacitor 8) con iconos de las barras oscuros en los
+    menús y claros en el tablero; orientación vertical en teléfonos (`@capacitor/screen-orientation`),
+    libre en tablets.
+  - Servicio nuevo `app` (`AppShellService`: `ready()` y `setSystemBars()`) y canal opcional en
+    `DailyNotification`.
+  - **Logo final** (`art-source/brand/`): símbolo, versión de una tinta y logos horizontal y
+    vertical, claros y oscuros.
+  - `pnpm icons` / `pnpm icons:check` (`tools/icons/icons.mjs`): icono adaptativo con capa
+    monocroma, iconos de Android 7, icono del splash e icono de notificación desde el logo.
+  - Firma de release con la clave de subida de Play App Signing (variables de entorno o
+    `keystore.properties`, nunca en Git) y versión desde la etiqueta (`tools/android/version.mjs`).
+  - `pnpm android:aab` y job del CI «AAB de release (Android)» en cada etiqueta `v*`, con
+    comprobación de la firma. `docs/android-release.md` con la guía de la clave y los secretos.
+
+### Cambiado (Fase 8)
+- El job del APK de depuración se elige con la opción `debug` de «Run workflow».
+- Los iconos y el splash de la plantilla de Capacitor se sustituyen por los de la marca.
+
+### Añadido (Fase 7)
 - **Fase 7 — Arte final, audio, accesibilidad e idiomas** (ADR-0010):
   - **Fichas finales:** 42 caras del set clásico y 42 de alto contraste en SVG
     (`art-source/tiles/`), generadas por `pnpm art:tiles` (`tools/art/tiles.mjs`); `pnpm art:check`

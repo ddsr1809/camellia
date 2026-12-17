@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por `pnpm icons` (tools/icons/icons.mjs). No editar a mano. -->
+<resources>
+    <color name="splash_background">#3E6B5C</color>
+    <color name="notification_accent">#2A7464</color>
+</resources>

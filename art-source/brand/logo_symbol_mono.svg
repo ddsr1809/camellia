@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <!--
+    Símbolo en una sola tinta (icono monocromo de Android 13+ y notificaciones): la ficha llena con
+    la camelia y las hojas recortadas. Android solo usa la transparencia; el color no importa.
+  -->
+  <defs>
+    <mask id="mono-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+      <rect width="200" height="200" fill="#FFFFFF"/>
+      <g transform="translate(96 106)" fill="#000000">
+        <path d="M0 0C10-13 33-13 46 0C33 13 10 13 0 0Z" transform="rotate(155) scale(1.15)"/>
+        <path d="M0 0C10-13 33-13 46 0C33 13 10 13 0 0Z" transform="rotate(25) scale(1.15)"/>
+      </g>
+      <g transform="translate(96 88)">
+        <g fill="#000000"><path d="M0 0C-20-6-23-29-9-36C-3-39 3-39 9-36C23-29 20-6 0 0Z" transform="rotate(0)"/><path d="M0 0C-20-6-23-29-9-36C-3-39 3-39 9-36C23-29 20-6 0 0Z" transform="rotate(72)"/><path d="M0 0C-20-6-23-29-9-36C-3-39 3-39 9-36C23-29 20-6 0 0Z" transform="rotate(144)"/><path d="M0 0C-20-6-23-29-9-36C-3-39 3-39 9-36C23-29 20-6 0 0Z" transform="rotate(216)"/><path d="M0 0C-20-6-23-29-9-36C-3-39 3-39 9-36C23-29 20-6 0 0Z" transform="rotate(288)"/></g>
+        <circle r="10" fill="#FFFFFF"/>
+        <circle r="5" fill="#000000"/>
+      </g>
+    </mask>
+  </defs>
+  <rect x="36" y="20" width="128" height="160" rx="16" fill="#FFFFFF" mask="url(#mono-cut)"/>
+</svg>

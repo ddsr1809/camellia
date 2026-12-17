@@ -210,5 +210,11 @@ export function createMockPlatform(initial: MockPlatformOptions = {}): MockPlatf
       onResume: (h) => addTo(resumeHandlers, h),
       onBackButton: (h) => addTo(backHandlers, h),
     },
+
+    app: {
+      available: true,
+      ready: () => answer('app', 'ready', [], undefined),
+      setSystemBars: (background) => answer('app', 'setSystemBars', [background], undefined),
+    },
   };
 }

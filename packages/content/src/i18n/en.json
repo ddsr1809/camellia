@@ -213,6 +213,8 @@
   "reminder.denied": "Notifications aren't allowed. You can allow them in your phone's settings.",
   "notification.dailyTitle": "Today's challenge is ready",
   "notification.dailyBody": "A new board is waiting for you. Shall we solve it calmly?",
+  "notification.channelName": "Daily challenge",
+  "notification.channelDescription": "One reminder a day when there is a new challenge.",
   "stats.daily": "Daily challenge",
   "stats.dailyCompleted": "Challenges completed",
   "stats.dailyStreak": "Current streak",

@@ -205,6 +205,13 @@ export interface HapticsService extends ServiceBase {
 
 export type NotificationPermission = 'granted' | 'denied' | 'prompt' | 'unavailable';
 
+/** Canal de notificaciones de Android 8+ (el jugador lo ve en los ajustes del sistema). */
+export interface NotificationChannel {
+  id: string;
+  name: string;
+  description?: string;
+}
+
 export interface DailyNotification {
   /** Identificador numérico estable (requisito de las notificaciones locales de Capacitor). */
   id: number;
@@ -213,6 +220,8 @@ export interface DailyNotification {
   /** Hora local (0–23) y minuto (0–59). */
   hour: number;
   minute: number;
+  /** Canal en el que se publica (Android). Sin él se usa el canal por defecto del plugin. */
+  channel?: NotificationChannel;
 }
 
 export interface NotificationsService extends ServiceBase {
@@ -258,6 +267,26 @@ export interface LifecycleService extends ServiceBase {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Contenedor de la app (splash, barras del sistema)
+// ---------------------------------------------------------------------------------------------
+
+/** Tono de lo que hay detrás de las barras del sistema: decide el color de sus iconos. */
+export type SystemBarsBackground = 'light' | 'dark';
+
+/**
+ * Integración con el contenedor nativo. En la web no hace nada (`available: false`).
+ */
+export interface AppShellService extends ServiceBase {
+  /**
+   * El juego ya muestra su primera pantalla: oculta el splash nativo y aplica la orientación.
+   * Se puede llamar más de una vez (solo la primera tiene efecto).
+   */
+  ready(): Promise<void>;
+  /** Iconos claros sobre fondos oscuros (tablero) y oscuros sobre fondos claros (menús). */
+  setSystemBars(background: SystemBarsBackground): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Plataforma completa
 // ---------------------------------------------------------------------------------------------
 
@@ -273,4 +302,5 @@ export interface Platform {
   readonly notifications: NotificationsService;
   readonly share: ShareService;
   readonly lifecycle: LifecycleService;
+  readonly app: AppShellService;
 }

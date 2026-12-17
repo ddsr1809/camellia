@@ -213,6 +213,8 @@
   "reminder.denied": "Sin permiso para avisos. Puedes darlo en los ajustes del teléfono.",
   "notification.dailyTitle": "Tu reto de hoy está listo",
   "notification.dailyBody": "Un tablero nuevo te espera. ¿Lo resolvemos con calma?",
+  "notification.channelName": "Reto diario",
+  "notification.channelDescription": "Un aviso al día cuando hay un reto nuevo.",
   "stats.daily": "Reto diario",
   "stats.dailyCompleted": "Retos completados",
   "stats.dailyStreak": "Racha actual",

@@ -1,5 +1,30 @@
 apply plugin: 'com.android.application'
 
+// ---------------------------------------------------------------------------------------------
+// Versión y firma (Fase 8, ADR-0011). Nada secreto vive en Git:
+// - La versión la calcula el CI (tools/android/version.mjs) y llega por variables de entorno o
+//   propiedades de Gradle (-PversionCode=… -PversionName=…). En local: 1 / "0.0.0-dev".
+// - La clave de subida (upload key de Play App Signing) se lee de variables de entorno (CI) o de
+//   `android/keystore.properties` (local, ignorado por Git). Ver docs/android-release.md.
+// ---------------------------------------------------------------------------------------------
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+/** Primero la variable de entorno, después la propiedad de Gradle y por último keystore.properties. */
+def readSetting = { String envName, String propName ->
+    def value = System.getenv(envName) ?: (project.findProperty(propName) ?: keystoreProperties.getProperty(propName))
+    return value ? value.toString() : null
+}
+
+def appVersionCode = (readSetting('ANDROID_VERSION_CODE', 'versionCode') ?: '1').toInteger()
+def appVersionName = readSetting('ANDROID_VERSION_NAME', 'versionName') ?: '0.0.0-dev'
+def uploadStoreFile = readSetting('ANDROID_UPLOAD_STORE_FILE', 'storeFile')
+// Ruta absoluta o relativa a la carpeta android/.
+def uploadSigningReady = uploadStoreFile != null && rootProject.file(uploadStoreFile).exists()
+
 android {
     namespace = "com.ddsr1809.camelliatiles"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +32,8 @@ android {
         applicationId "com.ddsr1809.camelliatiles"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +41,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (uploadSigningReady) {
+            upload {
+                storeFile rootProject.file(uploadStoreFile)
+                storePassword readSetting('ANDROID_UPLOAD_STORE_PASSWORD', 'storePassword')
+                keyAlias readSetting('ANDROID_UPLOAD_KEY_ALIAS', 'keyAlias')
+                keyPassword readSetting('ANDROID_UPLOAD_KEY_PASSWORD', 'keyPassword')
+            }
+        }
+    }
     buildTypes {
         release {
+            // El juego es un WebView: R8 apenas reduce el tamaño y puede romper plugins.
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (uploadSigningReady) {
+                signingConfig signingConfigs.upload
+            }
         }
     }
 }
@@ -51,4 +90,13 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// Sin clave de subida, `bundleRelease` genera un AAB sin firmar que Google Play rechaza: se avisa.
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.name in ['bundleRelease', 'assembleRelease'] }
+    if (wantsRelease && !uploadSigningReady) {
+        logger.warn('AVISO: no hay clave de subida (ANDROID_UPLOAD_STORE_FILE o keystore.properties): ' +
+            'la build de release saldrá SIN FIRMAR. Ver docs/android-release.md.')
+    }
 }

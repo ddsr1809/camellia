@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copia en la nube y transferencia a un teléfono nuevo (Android 12+, android:dataExtractionRules).
+    Igual que backup_rules.xml: solo el guardado del juego (shared_prefs).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

@@ -13,6 +13,7 @@
     "build": "pnpm --filter @mahjong/client build",
     "preview": "pnpm --filter @mahjong/client preview",
     "android:apk": "pnpm --filter @mahjong/client android:apk",
+    "android:aab": "pnpm --filter @mahjong/client android:aab",
     "android:open": "pnpm --filter @mahjong/client android:open",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
     "lint": "eslint .",
@@ -26,10 +27,12 @@
     "contrast": "node tools/check-contrast.mjs",
     "art:tiles": "node tools/art/tiles.mjs",
     "art:check": "node tools/art/tiles.mjs --check",
+    "icons": "node tools/icons/icons.mjs",
+    "icons:check": "node tools/icons/icons.mjs --check",
     "size": "node tools/size-report.mjs",
     "levels:validate": "tsx tools/levels/validate.ts",
     "levels:curve": "tsx tools/levels/validate.ts --curve",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm assets:check && pnpm art:check && pnpm contrast"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm assets:check && pnpm art:check && pnpm icons:check && pnpm contrast"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

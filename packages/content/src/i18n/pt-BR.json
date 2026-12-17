@@ -213,6 +213,8 @@
   "reminder.denied": "Sem permissão para avisos. Você pode permitir nos ajustes do celular.",
   "notification.dailyTitle": "O desafio de hoje está pronto",
   "notification.dailyBody": "Um tabuleiro novo espera por você. Vamos resolver com calma?",
+  "notification.channelName": "Desafio diário",
+  "notification.channelDescription": "Um aviso por dia quando houver um desafio novo.",
   "stats.daily": "Desafio diário",
   "stats.dailyCompleted": "Desafios concluídos",
   "stats.dailyStreak": "Sequência atual",

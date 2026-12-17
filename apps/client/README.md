@@ -24,7 +24,7 @@ del canvas) muestra el HUD, los menús y los textos (docs/adr/0001 y 0006).
 | `src/assets/fonts/` | Atkinson Hyperlegible Next y Nunito (OFL, subconjunto latino) con sus licencias |
 | `src/ui/` | HUD (reloj, ayudas, tutorial), ventanas (también de recompensa), pantallas de menú, niveles, estadísticas, calendario, trofeos, logros, ajustes y créditos, arte del metajuego (`metaArt.ts`) y estilos |
 | `public/assets/` | Assets exportados por `pnpm assets:build` |
-| `capacitor.config.json`, `android/` | App Android (Capacitor 8). `applicationId` provisional |
+| `capacitor.config.json`, `android/` | App Android (Capacitor 8, target API 36): splash de Android 12+, borde a borde, notificaciones, firma y versión (ADR-0011). `applicationId` provisional |
 
 Al abrir se muestra el menú (la primera vez, directamente el nivel 1 con el tutorial).
 `?level=N` y `?mode=relaxed|normal|expert` en la URL abren un tablero directamente (pruebas con
@@ -34,6 +34,10 @@ los efectos. Durante el desarrollo, `window.__mahjong` da acceso a `game`, `plat
 `session()` y `save()` desde la consola del navegador. Para
 empezar de cero, borrar las claves `mahjong:*` y `camellia.language` del `localStorage`.
 
-**Android:** `pnpm android:apk` genera `android/app/build/outputs/apk/debug/app-debug.apk` (requiere
-JDK 21 y el SDK de Android). `android/app/src/main/assets/public` lo regenera `cap sync`; no se
-edita a mano. El proyecto de iOS se añade en la Fase 13.
+**Android:** `pnpm android:apk` genera `android/app/build/outputs/apk/debug/app-debug.apk` y
+`pnpm android:aab` el AAB de release (requieren JDK 21 y el SDK de Android; firma y versiones en
+`docs/android-release.md`). Dentro de la app, `main.ts` usa `@mahjong/platform/capacitor`
+(guardado nativo, vibración, "atrás", avisos, splash y barras del sistema); en el navegador, la
+plataforma web. `android/app/src/main/assets/public` lo regenera `cap sync` y los iconos de
+`android/app/src/main/res/` los genera `pnpm icons`: no se editan a mano. Los plugins nativos se
+declaran aquí y en `@mahjong/platform`. El proyecto de iOS se añade en la Fase 13.

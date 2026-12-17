@@ -20,16 +20,18 @@ pnpm install
 pnpm dev          # abre el juego en http://localhost:5173 (también accesible desde el teléfono en la misma red)
 ```
 
-## Android (APK de depuración)
+## Android
 
 ```bash
-pnpm android:apk    # build web + cap sync + gradlew assembleDebug
+pnpm android:apk    # APK de depuración: build web + cap sync + gradlew assembleDebug
 adb install -r apps/client/android/app/build/outputs/apk/debug/app-debug.apk
 pnpm android:open   # abre el proyecto en Android Studio
+pnpm android:aab    # AAB de release para Google Play (firmado si hay clave de subida)
 ```
 
-Sin SDK local: GitHub → Actions → **CI** → «Run workflow» en `development` genera el artefacto
-`camellia-tiles-debug-apk`.
+Sin SDK local: GitHub → Actions → **CI** → «Run workflow» en `development` con **debug** genera el
+artefacto `camellia-tiles-debug-apk`. Cada etiqueta `v*` genera el AAB firmado; la clave, los
+secretos y las versiones se explican en [`docs/android-release.md`](docs/android-release.md).
 
 ## Comandos
 
@@ -38,6 +40,8 @@ Sin SDK local: GitHub → Actions → **CI** → «Run workflow» en `developmen
 | `pnpm dev` | Servidor de desarrollo del cliente (Vite) |
 | `pnpm build` / `pnpm preview` | Build web de producción en `apps/client/dist` y vista previa |
 | `pnpm android:apk` / `pnpm android:open` | APK de depuración / abrir en Android Studio |
+| `pnpm android:aab` | AAB de release para Google Play (`docs/android-release.md`) |
+| `pnpm icons` / `pnpm icons:check` | Genera el icono, el splash y el icono de notificación de Android desde el logo / comprueba que están |
 | `pnpm typecheck` | TypeScript estricto en todos los paquetes |
 | `pnpm lint` / `pnpm lint:fix` | ESLint |
 | `pnpm format` / `pnpm format:check` | Prettier |
@@ -58,11 +62,11 @@ packages/
   core/       Reglas, tablero, solver, generador, RNG, puntuación (sin dependencias)
   content/    Textos i18n (es, en, pt-BR) y, más adelante, niveles, eventos y temas
   protocol/   Tipos cliente-servidor (Etapa D)
-  platform/   Interfaces de plataforma + implementaciones web y mock
+  platform/   Interfaces de plataforma + implementaciones web, Capacitor (Android/iOS) y mock
 apps/
   client/     Juego: Phaser 4 (tablero) + capa de interfaz HTML; android/ (Capacitor)
 art-source/   Fuentes de arte y audio (Git LFS)
-tools/        Scripts: assets, caras de fichas, contraste, tamaño y validación de niveles
+tools/        Scripts: assets, caras de fichas, iconos de Android, versión, contraste, tamaño y niveles
 docs/         GDD, guía de estilo, wireframes, KPIs, ADR, licencias de assets
 ```
 
@@ -72,6 +76,7 @@ docs/         GDD, guía de estilo, wireframes, KPIs, ADR, licencias de assets
   una fase: merge `development` → `main` y etiqueta.
 - Commits convencionales (`feat:`, `fix:`, `chore:`, `docs:`, `art:`…).
 - El CI (GitHub Actions) ejecuta formato, lint, tipos, pruebas, validación de niveles, assets,
-  contraste y build web en cada push a `development` y `main`.
+  iconos, contraste y build web en cada push a `development` y `main`; en las etiquetas `v*`
+  genera además el AAB firmado.
 - Decisiones técnicas en [`docs/adr/`](docs/adr/); el resto de la documentación en
   [`docs/README.md`](docs/README.md).
